@@ -4,8 +4,32 @@ const path = require('node:path');
 
 const SITE_URL = 'https://pc-speaker.vercel.app/send';
 const SITE_ORIGIN = new URL(SITE_URL).origin;
+const RELEASES_URL = 'https://github.com/vhennpabualan/pc-speaker/releases';
 const PAGE_LOAD_TIMEOUT_MS = 15000;
+
+function isTrustedOrigin(origin) {
+  try {
+    return new URL(origin).origin === SITE_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
 const DESKTOP_UI_CSS = `
+  body {
+    min-height: 100dvh !important;
+    overflow: auto !important;
+  }
+  @media (max-width: 600px) {
+    body { padding: 10px !important; }
+    main { padding: 18px !important; }
+    .connection-details dl {
+      grid-template-columns: minmax(64px, 88px) minmax(0, 1fr) !important;
+    }
+  }
+  @media (max-width: 380px) {
+    main { padding: 14px !important; }
+  }
   @media (max-height: 820px) {
     body { padding-top: 8px !important; padding-bottom: 8px !important; }
     main { padding: 20px !important; }
@@ -26,6 +50,15 @@ const DESKTOP_UI_CSS = `
     .connection-details dl { gap: 5px 8px !important; margin: 8px 0 2px !important; }
     .session-count { margin: 10px 0 0 !important; font-size: 40px !important; }
     button { margin-top: 8px !important; padding: 11px !important; }
+  }
+  @media (max-height: 520px) {
+    body { place-items: start center !important; }
+    main { margin: 8px auto !important; }
+    #qr {
+      width: min(120px, 30vh, calc(100vw - 80px)) !important;
+      height: auto !important;
+      aspect-ratio: 1;
+    }
   }
   #approval:not([hidden]) {
     position: fixed !important;
@@ -84,6 +117,20 @@ function showWindow() {
   mainWindow.focus();
 }
 
+function reloadPage() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  showingOffline = false;
+  startPageLoadTimeout();
+  mainWindow.loadURL(SITE_URL).catch(error => {
+    console.error('Could not reload the PC Speaker page:', error);
+    showOffline();
+  });
+  showWindow();
+}
+
 function quitApp() {
   isQuitting = true;
   app.quit();
@@ -97,6 +144,7 @@ function refreshTrayMenu() {
     : 'Check for updates';
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Show PC Speaker', click: showWindow },
+    { label: 'Reload PC Speaker page', click: reloadPage },
     { type: 'separator' },
     {
       label: updateLabel,
@@ -121,11 +169,26 @@ function reportUpdateError(error) {
   refreshTrayMenu();
   console.error('PC Speaker update check failed:', error);
   if (notifyUser) {
+    const noPublishedRelease = error.statusCode === 404
+      || error.code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND';
     dialog.showMessageBox({
       type: 'error',
       title: 'Update check failed',
-      message: 'PC Speaker could not check for or download an update.',
-      detail: error.message
+      message: noPublishedRelease
+        ? 'No desktop update has been published yet.'
+        : 'PC Speaker could not check for or download an update.',
+      detail: noPublishedRelease
+        ? 'A GitHub Release with the Windows installer and update metadata must be published before updates can be checked. You can check the release page for availability.'
+        : error.message,
+      buttons: ['Open GitHub Releases', 'Close'],
+      defaultId: 0,
+      cancelId: 1
+    }).then(({ response }) => {
+      if (response === 0) {
+        return shell.openExternal(RELEASES_URL).catch(openError => {
+          console.error('Could not open GitHub Releases:', openError);
+        });
+      }
     }).catch(dialogError => {
       console.error('Could not show the update error:', dialogError);
     });
@@ -275,8 +338,22 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      backgroundThrottling: false
     }
+  });
+
+  mainWindow.webContents.on('unresponsive', () => {
+    console.error('PC Speaker renderer stopped responding.');
+    if (tray && process.platform === 'win32') {
+      tray.displayBalloon({
+        title: 'PC Speaker is not responding',
+        content: 'Right-click the tray icon and choose Reload PC Speaker page to restore it.'
+      });
+    }
+  });
+  mainWindow.webContents.on('responsive', () => {
+    console.log('PC Speaker renderer is responsive again.');
   });
 
   mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
@@ -402,14 +479,25 @@ if (!singleInstance) {
   });
 
   app.whenReady().then(() => {
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      callback(permission === 'display-capture');
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      callback(permission === 'display-capture'
+        && details.isMainFrame
+        && isTrustedOrigin(details.requestingUrl));
     });
-    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-      return permission === 'display-capture';
+    session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+      return permission === 'display-capture'
+        && details.isMainFrame
+        && isTrustedOrigin(requestingOrigin);
     });
 
     session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+      if (!request.videoRequested
+        || !request.frame
+        || request.frame !== request.frame.top
+        || !isTrustedOrigin(request.securityOrigin)) {
+        callback(null);
+        return;
+      }
       try {
         const sources = await desktopCapturer.getSources({ types: ['screen'] });
         if (sources.length === 0) {
