@@ -1,6 +1,6 @@
 {
   "name": "pc-speaker",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Windows desktop host for PC Speaker",
   "private": true,
   "main": "main.js",

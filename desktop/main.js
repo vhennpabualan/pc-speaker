@@ -5,6 +5,7 @@ const path = require('node:path');
 const SITE_URL = 'https://pc-speaker.vercel.app/send';
 const SITE_ORIGIN = new URL(SITE_URL).origin;
 const RELEASES_URL = 'https://github.com/vhennpabualan/pc-speaker/releases';
+const EXTERNAL_URL_HOSTS = new Set(['github.com', 'pc-speaker.vercel.app']);
 const PAGE_LOAD_TIMEOUT_MS = 15000;
 
 function isTrustedOrigin(origin) {
@@ -13,6 +14,23 @@ function isTrustedOrigin(origin) {
   } catch {
     return false;
   }
+}
+
+function openExternalUrl(url) {
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(url);
+  } catch (error) {
+    console.error('Could not open an invalid external URL:', error);
+    return;
+  }
+  if (parsedUrl.protocol !== 'https:' || !EXTERNAL_URL_HOSTS.has(parsedUrl.hostname)) {
+    console.warn('Blocked an external URL with an unapproved destination:', parsedUrl.origin);
+    return;
+  }
+  shell.openExternal(parsedUrl.href).catch(error => {
+    console.error('Could not open external URL:', parsedUrl.origin, error);
+  });
 }
 
 const DESKTOP_UI_CSS = `
@@ -151,7 +169,7 @@ function refreshTrayMenu() {
       enabled: !['checking', 'downloading'].includes(updateStatus),
       click: () => {
         if (updateStatus === 'downloaded') autoUpdater.quitAndInstall();
-        else checkForUpdates(true);
+        else checkForUpdates();
       }
     },
     { type: 'separator' },
@@ -185,9 +203,7 @@ function reportUpdateError(error) {
       cancelId: 1
     }).then(({ response }) => {
       if (response === 0) {
-        return shell.openExternal(RELEASES_URL).catch(openError => {
-          console.error('Could not open GitHub Releases:', openError);
-        });
+        openExternalUrl(RELEASES_URL);
       }
     }).catch(dialogError => {
       console.error('Could not show the update error:', dialogError);
@@ -195,22 +211,20 @@ function reportUpdateError(error) {
   }
 }
 
-function checkForUpdates(manual = false) {
+function checkForUpdates() {
   if (!app.isPackaged) {
-    if (manual) {
-      dialog.showMessageBox({
-        type: 'info',
-        title: 'Updates unavailable',
-        message: 'Update checks are available in the installed app.'
-      }).catch(error => {
-        console.error('Could not show the update message:', error);
-      });
-    }
+    dialog.showMessageBox({
+      type: 'info',
+      title: 'Updates unavailable',
+      message: 'Update checks are available in the installed app.'
+    }).catch(error => {
+      console.error('Could not show the update message:', error);
+    });
     return;
   }
   if (['checking', 'downloading', 'downloaded'].includes(updateStatus)) return;
 
-  manualUpdateCheck = manual;
+  manualUpdateCheck = true;
   updateStatus = 'checking';
   updateProgress = 0;
   refreshTrayMenu();
@@ -271,10 +285,6 @@ function setupAutoUpdater() {
     if (updateStatus !== 'idle') reportUpdateError(error);
     else console.error('PC Speaker updater error:', error);
   });
-
-  checkForUpdates();
-  const updateCheckTimer = setInterval(() => checkForUpdates(), 6 * 60 * 60 * 1000);
-  updateCheckTimer.unref();
 }
 
 function createTray() {
@@ -370,10 +380,22 @@ function createWindow() {
     }
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) {
-      shell.openExternal(url).catch(() => {});
+  mainWindow.webContents.on('will-redirect', (event, navigationUrl, isInPlace, isMainFrame) => {
+    if (!isMainFrame) return;
+    try {
+      const redirectOrigin = new URL(navigationUrl).origin;
+      if (redirectOrigin !== SITE_ORIGIN) {
+        event.preventDefault();
+        console.warn('Blocked a redirect to an untrusted origin:', redirectOrigin);
+      }
+    } catch (error) {
+      event.preventDefault();
+      console.error('Blocked an invalid redirect URL:', error);
     }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalUrl(url);
     return { action: 'deny' };
   });
 
@@ -491,21 +513,47 @@ if (!singleInstance) {
     });
 
     session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
-      if (!request.videoRequested
+      if (!mainWindow
+        || mainWindow.isDestroyed()
+        || !request.videoRequested
         || !request.frame
         || request.frame !== request.frame.top
+        || request.frame !== mainWindow.webContents.mainFrame
         || !isTrustedOrigin(request.securityOrigin)) {
         callback(null);
         return;
       }
       try {
-        const sources = await desktopCapturer.getSources({ types: ['screen'] });
+        const sources = await desktopCapturer.getSources({
+          types: ['screen'],
+          thumbnailSize: { width: 0, height: 0 }
+        });
         if (sources.length === 0) {
           callback(null);
           return;
         }
+        const selection = await dialog.showMessageBox(mainWindow, {
+          type: 'question',
+          title: 'Choose a screen',
+          message: 'Choose the screen to use for system-audio sharing.',
+          detail: 'Only audio is sent to connected devices; screen video is not forwarded.',
+          buttons: [
+            ...sources.map((source, index) => source.name || 'Screen ' + (index + 1)),
+            'Cancel'
+          ],
+          defaultId: 0,
+          cancelId: sources.length
+        });
+        if (selection.response < 0 || selection.response >= sources.length
+          || !mainWindow
+          || mainWindow.isDestroyed()
+          || request.frame !== mainWindow.webContents.mainFrame) {
+          callback(null);
+          return;
+        }
+        const source = sources[selection.response];
         callback({
-          video: { id: sources[0].id, name: sources[0].name },
+          video: { id: source.id, name: source.name },
           audio: 'loopback'
         });
       } catch (error) {

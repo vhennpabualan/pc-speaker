@@ -8,7 +8,7 @@ From this folder:
 npm start
 ```
 
-The app opens the hosted PC Speaker `/send` page in its own window. Click **Share system audio** to start capture. Screen capture is permitted only for the app's trusted site in its main frame.
+The app opens the hosted PC Speaker `/send` page in its own window. Click **Share system audio** to start capture, then choose which screen to use. Only audio is sent to connected devices; screen video is not forwarded. Screen capture is permitted only for the app's trusted site in its main frame.
 
 Minimizing or closing the window keeps PC Speaker in the Windows system tray. Use **Show PC Speaker** or double-click the tray icon to reopen it. If the page stops responding, choose **Reload PC Speaker page** from the tray menu to restore it without exiting the app. Choose **Exit PC Speaker** to quit completely.
 
@@ -30,9 +30,9 @@ The NSIS x64 installer is written to `dist/`. Run the `.exe` installer, then lau
 
 To uninstall, use Windows **Settings > Apps > Installed apps**, find **PC Speaker**, and select **Uninstall**. You can also run `dist/`'s installer and choose uninstall if Windows provides that option.
 
-## Automatic updates
+## Manual updates
 
-The installed app checks GitHub Releases at startup and every six hours. New versions download automatically. Right-click the tray icon and choose **Install update and restart** when a download is ready; **Check for updates** starts a manual check. Updates also install when you choose **Exit PC Speaker**.
+The installed app checks GitHub Releases only when you right-click the tray icon and choose **Check for updates**; it does not check at startup or on a schedule. If an update is available, it downloads automatically after that manual check. Choose **Install update and restart** when the download is ready, or choose **Exit PC Speaker** to install it on exit.
 
 The first updater-enabled release must be installed manually because earlier versions do not contain the updater. Future releases are built by pushing a version tag that matches `desktop/package.json`, for example `v1.0.3`; the GitHub Actions workflow publishes the Windows installer and update metadata. Update checks need a published GitHub Release containing `latest.yml` and the installer. If the release workflow is blocked by GitHub Actions billing, no update is available until billing is restored and the workflow completes (or the release assets are published manually). A manual check opens the Releases page when no release metadata is found.
 
