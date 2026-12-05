@@ -31,10 +31,14 @@
   .device-delays{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 2px 12px;scroll-snap-type:x proximity}
   .device-delay-row{flex:0 0 280px;margin:0;scroll-snap-align:start}
   .device-delay-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-  .device-delay-name{font-weight:800}
+  .device-name-input{min-width:0;width:68%;padding:6px;border:1px solid #2b3a57;border-radius:6px;background:#101826;color:var(--fg);font:700 14px/1.3 system-ui,sans-serif;letter-spacing:normal}
   .device-delay-id{color:var(--mut);font:12px ui-monospace,Menlo,Consolas,monospace}
-  .device-delay-values{display:flex;justify-content:space-between;gap:12px;margin:8px 0;color:var(--mut);font-size:13px}
+  .device-delay-values{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 12px;margin:8px 0;color:var(--mut);font-size:13px}
   .device-delay-values output{color:var(--fg);font-weight:700}
+  .device-volume-label{display:block;color:var(--mut);font-size:13px;font-weight:700}
+  .device-volume-controls{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .device-volume-slider{flex:1 1 0;width:auto;min-width:0;margin:0;accent-color:var(--acc)}
+  .device-volume-controls .device-mute-button{flex:0 0 auto;width:auto;min-width:62px;margin:0;padding:7px 10px;font-size:13px}
   .device-trim-label{display:block;color:var(--mut);font-size:13px;font-weight:700}
   .device-trim-slider{display:block;width:100%;margin:10px 0 0;accent-color:var(--acc)}
   .device-channel-label{display:block;margin-top:12px;color:var(--mut);font-size:13px;font-weight:700}
@@ -100,6 +104,10 @@ const setStatus = (t, c = '') => {
 };
 // Ask for high-bitrate stereo Opus (default is mono voice-quality)
 const stereo = sdp => sdp.replace('useinbandfec=1', 'useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=192000');
+const MIN_AUDIO_BITRATE = 64000;
+const MAX_AUDIO_BITRATE = 192000;
+const INITIAL_AUDIO_BITRATE = 160000;
+const BITRATE_SAMPLE_MS = 5000;
 
 let peer, stream, display, audioContext, audioSource;
 let autoAlign = true;
@@ -153,23 +161,67 @@ function getSavedChannelMode(deviceId) {
   return ['left', 'right'].includes(saved) ? saved : 'stereo';
 }
 
+function getSavedDeviceName(deviceId) {
+  if (!deviceId) return '';
+  const saved = localStorage.getItem('pcspk-device-name-' + deviceId);
+  return typeof saved === 'string'
+    ? saved.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24) : '';
+}
+
+function getSavedVolumePercent(deviceId) {
+  if (!deviceId) return 100;
+  const saved = localStorage.getItem('pcspk-device-volume-' + deviceId);
+  if (saved === null) return 100;
+  const volume = Number(saved);
+  return Number.isInteger(volume) && volume >= 0 && volume <= 100 && volume % 5 === 0
+    ? volume : 100;
+}
+
+function getSavedMute(deviceId) {
+  return !!deviceId && localStorage.getItem('pcspk-device-muted-' + deviceId) === 'true';
+}
+
 function updateDeviceRow(state) {
   if (!state.reportedValue) return;
   state.reportedValue.textContent = Number.isFinite(state.reportedMs)
     ? state.reportedMs + ' ms' : 'Waiting for report';
+  if (state.bitrateValue)
+    state.bitrateValue.textContent = state.bitrateKbps + ' kbps';
+  if (state.connectionValue)
+    state.connectionValue.textContent = state.connectionSummary;
   state.delayValue.textContent = state.appliedDelayMs + ' ms';
 }
 
 function addDeviceRow(conn, state) {
   const row = document.createElement('div');
   row.className = 'device-delay-row';
-  row.setAttribute('aria-label', state.deviceLabel + ' audio delay controls');
+  row.setAttribute('aria-label', state.deviceLabel + ' audio controls');
 
   const heading = document.createElement('div');
   heading.className = 'device-delay-heading';
-  const name = document.createElement('span');
-  name.className = 'device-delay-name';
-  name.textContent = state.deviceLabel;
+  const name = document.createElement('input');
+  name.className = 'device-name-input';
+  name.type = 'text';
+  name.maxLength = 24;
+  name.value = state.deviceLabel;
+  name.setAttribute('aria-label', state.deviceLabel + ' device name');
+  name.title = state.deviceId
+    ? 'Custom name is saved for this device' : 'Name is only kept for this connection';
+  name.onchange = () => {
+    const customName = name.value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
+    state.deviceLabel = customName || state.defaultDeviceLabel;
+    name.value = state.deviceLabel;
+    name.setAttribute('aria-label', state.deviceLabel + ' device name');
+    row.setAttribute('aria-label', state.deviceLabel + ' audio controls');
+    volumeSlider.setAttribute('aria-label', state.deviceLabel + ' volume');
+    updateMuteButton();
+    if (state.deviceId) {
+      if (customName)
+        localStorage.setItem('pcspk-device-name-' + state.deviceId, customName);
+      else
+        localStorage.removeItem('pcspk-device-name-' + state.deviceId);
+    }
+  };
   const deviceId = document.createElement('span');
   deviceId.className = 'device-delay-id';
   deviceId.textContent = (state.deviceId || conn.peer).slice(-6).toUpperCase();
@@ -182,12 +234,69 @@ function addDeviceRow(conn, state) {
   reported.textContent = 'Reported: ';
   state.reportedValue = document.createElement('output');
   reported.appendChild(state.reportedValue);
+  const bitrate = document.createElement('span');
+  bitrate.textContent = 'Bitrate cap: ';
+  state.bitrateValue = document.createElement('output');
+  bitrate.appendChild(state.bitrateValue);
+  const connection = document.createElement('span');
+  connection.textContent = 'Link: ';
+  state.connectionValue = document.createElement('output');
+  connection.appendChild(state.connectionValue);
   const added = document.createElement('span');
   added.textContent = 'Added delay: ';
   state.delayValue = document.createElement('output');
   added.appendChild(state.delayValue);
-  values.append(reported, added);
+  values.append(reported, bitrate, connection, added);
   row.appendChild(values);
+
+  const volumeLabel = document.createElement('label');
+  volumeLabel.className = 'device-volume-label';
+  const volumeText = document.createElement('span');
+  const updateVolumeText = () => {
+    volumeText.textContent = 'Volume: ' + state.volumePercent + '%';
+  };
+  updateVolumeText();
+  volumeLabel.appendChild(volumeText);
+  const volumeSlider = document.createElement('input');
+  volumeSlider.id = 'device-volume-' + (state.deviceId || conn.peer);
+  volumeLabel.htmlFor = volumeSlider.id;
+  const volumeControls = document.createElement('div');
+  volumeControls.className = 'device-volume-controls';
+  volumeSlider.className = 'device-volume-slider';
+  volumeSlider.type = 'range';
+  volumeSlider.min = '0';
+  volumeSlider.max = '100';
+  volumeSlider.step = '5';
+  volumeSlider.value = String(state.volumePercent);
+  volumeSlider.setAttribute('aria-label', state.deviceLabel + ' volume');
+  volumeSlider.oninput = () => {
+    state.volumePercent = Number(volumeSlider.value);
+    updateVolumeText();
+    applyDeviceVolume(state);
+    syncDeviceAudioState(state);
+    if (state.deviceId)
+      localStorage.setItem('pcspk-device-volume-' + state.deviceId, String(state.volumePercent));
+  };
+  const muteButton = document.createElement('button');
+  muteButton.className = 'ghost device-mute-button';
+  muteButton.type = 'button';
+  const updateMuteButton = () => {
+    muteButton.textContent = state.muted ? 'Unmute' : 'Mute';
+    muteButton.setAttribute('aria-pressed', String(state.muted));
+    muteButton.setAttribute('aria-label', (state.muted ? 'Unmute ' : 'Mute ') + state.deviceLabel);
+  };
+  updateMuteButton();
+  muteButton.onclick = () => {
+    state.muted = !state.muted;
+    applyDeviceVolume(state);
+    syncDeviceAudioState(state);
+    updateMuteButton();
+    if (state.deviceId)
+      localStorage.setItem('pcspk-device-muted-' + state.deviceId, String(state.muted));
+  };
+  volumeControls.append(volumeSlider, muteButton);
+  row.appendChild(volumeLabel);
+  row.appendChild(volumeControls);
 
   const trimLabel = document.createElement('label');
   trimLabel.className = 'device-trim-label';
@@ -291,19 +400,49 @@ function sendDeviceChannelMode(state) {
     state.connection.send({ type: 'channel-mode', mode: state.channelMode });
 }
 
+function isDeviceSilenced(state) {
+  return state.muted || state.volumePercent === 0;
+}
+
+function sendDeviceAudioState(state) {
+  if (!state.connection || !state.connection.open) return;
+  const muted = isDeviceSilenced(state);
+  try {
+    state.connection.send({ type: 'audio-state', muted });
+    state.lastReportedSilenced = muted;
+  } catch (error) {
+    console.error('Could not send device mute state to the receiver:', error);
+  }
+}
+
+function syncDeviceAudioState(state) {
+  if (state.active && state.lastReportedSilenced !== isDeviceSilenced(state))
+    sendDeviceAudioState(state);
+}
+
+function applyDeviceVolume(state) {
+  if (!audioContext || !state.volumeNode) return;
+  const gain = state.muted ? 0 : state.volumePercent / 100;
+  state.volumeNode.gain.setTargetAtTime(gain, audioContext.currentTime, 0.02);
+}
+
 function createDeviceStream(state) {
   if (state.delayNode) return state.destination.stream;
+  const volumeNode = audioContext.createGain();
   const delayNode = audioContext.createDelay(1);
   const channelSplitter = audioContext.createChannelSplitter(2);
   const channelMerger = audioContext.createChannelMerger(2);
   const destination = audioContext.createMediaStreamDestination();
   destination.channelCount = 2;
   destination.channelCountMode = 'explicit';
+  state.volumeNode = volumeNode;
   state.delayNode = delayNode;
   state.channelSplitter = channelSplitter;
   state.channelMerger = channelMerger;
   state.destination = destination;
-  audioSource.connect(delayNode);
+  volumeNode.gain.value = state.muted ? 0 : state.volumePercent / 100;
+  audioSource.connect(volumeNode);
+  volumeNode.connect(delayNode);
   delayNode.connect(channelSplitter);
   channelMerger.connect(destination);
   routeDeviceChannels(state);
@@ -315,7 +454,8 @@ function createDeviceStream(state) {
 }
 
 function cleanupDeviceAudio(state) {
-  if (audioSource && state.delayNode) audioSource.disconnect(state.delayNode);
+  if (audioSource && state.volumeNode) audioSource.disconnect(state.volumeNode);
+  if (state.volumeNode) state.volumeNode.disconnect();
   if (state.delayNode) state.delayNode.disconnect();
   if (state.channelSplitter) state.channelSplitter.disconnect();
   if (state.channelMerger) state.channelMerger.disconnect();
@@ -323,6 +463,7 @@ function cleanupDeviceAudio(state) {
     state.destination.disconnect();
     state.destination.stream.getTracks().forEach(track => track.stop());
   }
+  state.volumeNode = null;
   state.delayNode = null;
   state.channelSplitter = null;
   state.channelMerger = null;
@@ -345,13 +486,104 @@ function getActiveDeviceState(id) {
   return null;
 }
 
+function stopBitrateMonitoring(state) {
+  clearInterval(state.bitrateTimer);
+  state.bitrateTimer = null;
+}
+
+async function setDeviceBitrate(state, call, bitrate) {
+  const peerConnection = call.peerConnection;
+  if (!peerConnection) return;
+  const sender = peerConnection.getSenders().find(item => item.track && item.track.kind === 'audio');
+  if (!sender || !sender.getParameters || !sender.setParameters) return;
+  const parameters = sender.getParameters();
+  if (!parameters.encodings || !parameters.encodings.length) return;
+  parameters.encodings[0].maxBitrate = bitrate;
+  await sender.setParameters(parameters);
+  state.bitrateKbps = Math.round(bitrate / 1000);
+  updateDeviceRow(state);
+}
+
+async function adaptDeviceBitrate(state, call) {
+  if (state.bitrateUpdateInProgress || !call.peerConnection) return;
+  state.bitrateUpdateInProgress = true;
+  try {
+    const stats = await call.peerConnection.getStats();
+    let roundTripMs = null;
+    let packetLoss = null;
+    stats.forEach(report => {
+      if (report.type !== 'remote-inbound-rtp' || report.kind !== 'audio') return;
+      if (Number.isFinite(report.roundTripTime)) roundTripMs = report.roundTripTime * 1000;
+      if (Number.isFinite(report.fractionLost)) packetLoss = report.fractionLost;
+    });
+
+    if (roundTripMs !== null || packetLoss !== null) {
+      state.lastNetworkStatsAt = Date.now();
+      const poor = (packetLoss !== null && packetLoss >= 0.05)
+        || (roundTripMs !== null && roundTripMs >= 500);
+      const fair = (packetLoss !== null && packetLoss > 0.01)
+        || (roundTripMs !== null && roundTripMs > 250);
+      const details = [];
+      if (roundTripMs !== null) details.push(Math.round(roundTripMs) + ' ms RTT');
+      if (packetLoss !== null) details.push((packetLoss * 100).toFixed(1) + '% loss');
+      state.connectionSummary = (poor ? 'Poor' : fair ? 'Fair' : 'Good')
+        + ' · ' + details.join(' · ');
+      updateDeviceRow(state);
+    } else if (Date.now() - (state.lastNetworkStatsAt || state.connectionStatsStartedAt) > 15000) {
+      state.connectionSummary = 'No recent stats';
+      updateDeviceRow(state);
+    }
+
+    const poorConnection = (packetLoss !== null && packetLoss >= 0.05)
+      || (roundTripMs !== null && roundTripMs >= 500);
+    const goodConnection = (packetLoss !== null && packetLoss <= 0.01)
+      && (roundTripMs !== null && roundTripMs <= 250);
+    state.poorConnectionSamples = poorConnection ? state.poorConnectionSamples + 1 : 0;
+    state.goodConnectionSamples = goodConnection ? state.goodConnectionSamples + 1 : 0;
+
+    let nextBitrate = state.bitrateKbps * 1000;
+    if (state.poorConnectionSamples >= 2) {
+      nextBitrate = Math.max(MIN_AUDIO_BITRATE, Math.floor(nextBitrate * 0.8));
+      state.poorConnectionSamples = 0;
+      state.goodConnectionSamples = 0;
+    } else if (state.goodConnectionSamples >= 6) {
+      nextBitrate = Math.min(MAX_AUDIO_BITRATE, Math.floor(nextBitrate * 1.1));
+      state.goodConnectionSamples = 0;
+    }
+
+    if (nextBitrate !== state.bitrateKbps * 1000)
+      await setDeviceBitrate(state, call, nextBitrate);
+  } catch (error) {
+    console.error('Could not adapt audio bitrate for a device:', error);
+  } finally {
+    state.bitrateUpdateInProgress = false;
+  }
+}
+
 function callIt(id) {
   if (!stream || calls[id]) return;
   const state = getActiveDeviceState(id);
   if (!state) return;
   const c = peer.call(id, createDeviceStream(state), { sdpTransform: stereo });
   calls[id] = c;
+  state.bitrateKbps = INITIAL_AUDIO_BITRATE / 1000;
+  state.poorConnectionSamples = 0;
+  state.goodConnectionSamples = 0;
+  state.bitrateUpdateInProgress = false;
+  state.connectionSummary = 'Waiting for stats';
+  state.connectionStatsStartedAt = Date.now();
+  updateDeviceRow(state);
+  state.bitrateUpdateInProgress = true;
+  setDeviceBitrate(state, c, INITIAL_AUDIO_BITRATE).catch(error => {
+    console.error('Could not set the initial audio bitrate for a device:', error);
+  }).finally(() => {
+    state.bitrateUpdateInProgress = false;
+  });
+  state.bitrateTimer = setInterval(() => adaptDeviceBitrate(state, c), BITRATE_SAMPLE_MS);
   c.on('close', () => {
+    stopBitrateMonitoring(state);
+    state.connectionSummary = 'Disconnected';
+    updateDeviceRow(state);
     if (calls[id] === c) delete calls[id];
     update();
   });
@@ -395,6 +627,7 @@ function activateConnection(conn, state) {
   ids.add(conn.peer);
   addDeviceRow(conn, state);
   sendDeviceChannelMode(state);
+  sendDeviceAudioState(state);
   callIt(conn.peer);
   update();
 }
@@ -458,6 +691,7 @@ function stopSharing() {
     delete calls[id];
   });
   connectionStates.forEach(state => {
+    stopBitrateMonitoring(state);
     cleanupDeviceAudio(state);
     state.reportedMs = null;
     state.autoOffsetMs = 0;
@@ -509,12 +743,26 @@ function start(code) {
       declineTimer: null,
       connection: conn,
       deviceId: device.deviceId,
-      deviceLabel: device.deviceLabel,
+      defaultDeviceLabel: device.deviceLabel,
+      deviceLabel: getSavedDeviceName(device.deviceId) || device.deviceLabel,
+      volumePercent: getSavedVolumePercent(device.deviceId),
+      muted: getSavedMute(device.deviceId),
+      lastReportedSilenced: null,
       reportedMs: null,
       trimMs: getSavedTrimMs(device.deviceId),
       channelMode: getSavedChannelMode(device.deviceId),
+      connectionSummary: 'Waiting for stats',
+      connectionStatsStartedAt: 0,
+      lastNetworkStatsAt: 0,
+      connectionValue: null,
+      bitrateKbps: INITIAL_AUDIO_BITRATE / 1000,
+      bitrateTimer: null,
+      bitrateUpdateInProgress: false,
+      poorConnectionSamples: 0,
+      goodConnectionSamples: 0,
       autoOffsetMs: 0,
       appliedDelayMs: 0,
+      volumeNode: null,
       delayNode: null,
       channelSplitter: null,
       channelMerger: null,

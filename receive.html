@@ -63,13 +63,14 @@
   <div class="setup-divider">or enter manually</div>
   <button id="go">Start listening</button>
   <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">Not connected</span></div>
-  <small>Use the volume buttons on your iPhone to change the volume.</small>
+  <small>Use your iPhone volume buttons or the PC's per-device volume control.</small>
 </section>
 
 <!-- SCREEN 2: connected -->
 <section id="live" hidden>
   <span class="pill" id="pill" role="status" aria-live="polite">Connecting…</span>
   <p class="channel-route" id="channel-route" role="status" aria-live="polite">Waiting for channel assignment from PC</p>
+  <p class="channel-route" id="host-audio-state" role="status" aria-live="polite" hidden></p>
   <div class="audio-indicator idle" id="sync-indicator" aria-hidden="true">
     <i></i><i></i><i></i><i></i><i></i>
   </div>
@@ -151,6 +152,12 @@ function setChannelMode(mode) {
     : mode === 'right' ? 'This phone receives: RIGHT (sent to both output channels)'
     : mode === 'stereo' ? 'This phone receives: Stereo (left + right)'
     : 'Waiting for channel assignment from PC';
+}
+
+function setHostMuted(muted) {
+  const indicator = $('host-audio-state');
+  indicator.hidden = !muted;
+  indicator.textContent = muted ? 'This device is muted on the PC.' : '';
 }
 
 function latencyQuality(ms) {
@@ -273,6 +280,7 @@ function disconnect() {
   clearInterval(timer); timer = null;
   dataConnection = null;
   setChannelMode(null);
+  setHostMuted(false);
   if (peer) peer.destroy();
   peer = null; call = null;
   audio.pause(); audio.srcObject = null;
@@ -315,6 +323,7 @@ function startListening(code, unlock = true) {
 
   resetStats();
   setChannelMode(null);
+  setHostMuted(false);
   $('reconnect').hidden = true;
   setPill('Connecting…'); show('live');
   if (peer) peer.destroy();
@@ -348,6 +357,10 @@ function startListening(code, unlock = true) {
     });
     conn.on('data', message => {
       if (attempt !== connectionAttempt) return;
+      if (message && message.type === 'audio-state') {
+        if (typeof message.muted === 'boolean') setHostMuted(message.muted);
+        return;
+      }
       if (message && message.type === 'channel-mode') {
         if (['stereo', 'left', 'right'].includes(message.mode)) setChannelMode(message.mode);
         return;
@@ -360,6 +373,7 @@ function startListening(code, unlock = true) {
       if (attempt !== connectionAttempt) return;
       if (dataConnection === conn) dataConnection = null;
       setChannelMode(null);
+      setHostMuted(false);
       if (approvalStatus === 'declined') {
         setPill('Declined by PC', 'bad');
         $('reconnect').hidden = true;

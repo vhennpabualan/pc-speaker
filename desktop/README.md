@@ -14,6 +14,8 @@ Minimizing or closing the window keeps PC Speaker in the Windows system tray. Us
 
 The app sizes its initial window to the available display area, adapts the page layout to narrow and short windows, and avoids throttling the hidden page while it is in the tray. New device approval requests appear as a focused modal dialog.
 
+For each connected device, the sender provides independent volume and mute controls, a custom name, channel routing, and delay trim. Preferences are stored in the PC browser's local storage. Custom names and volume levels are not sent over the network; mute state and channel mode are signaled to the paired receiver, and audio remains peer-to-peer. Connection diagnostics show reported latency, WebRTC RTT, packet loss, and the adaptive bitrate cap when those stats are available.
+
 Launching PC Speaker again while it is already running brings the existing window to the front. The app shows an offline retry page if the hosted `/send` page cannot load within 15 seconds.
 
 ## Build the Windows installer
