@@ -1,9 +1,10 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101826"><link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0d1218"><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PC Speaker"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/style.css">
+<script src="/install.js" defer></script>
 <title>PC Speaker</title>
 <style>
   [hidden]{display:none!important}
@@ -49,60 +50,136 @@
   .output-btn{flex:1;padding:12px;border:2px solid #2b3a57;border-radius:10px;background:transparent;color:var(--fg);font-size:14px;font-weight:600;cursor:pointer}
   .output-btn:hover:not(.active){border-color:#3d506b;filter:brightness(1.05)}
   .output-btn.active{background:var(--acc);color:#08202a;border-color:var(--acc)}
-</style></head><body><main>
+  body.receiver-page main.app-main{max-width:760px;padding-top:34px}
+  body.receiver-page .app-header{margin-bottom:54px}
+  body.receiver-page #setup{display:grid;grid-template-columns:1fr minmax(270px,.82fr);gap:38px;align-items:center}
+  body.receiver-page #setup[hidden],body.receiver-page #live[hidden]{display:none}
+  body.receiver-page .receiver-title{max-width:430px;margin:0 0 14px;font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:clamp(40px,6vw,62px);font-weight:500;line-height:1.04;letter-spacing:-.045em}
+  body.receiver-page .receiver-description{max-width:380px;color:var(--mut);font-size:15px;line-height:1.75}
+  body.receiver-page .setup-card{padding:24px;border:1px solid rgba(218,231,217,.12);border-radius:22px;background:linear-gradient(145deg,rgba(26,36,39,.88),rgba(17,25,29,.92));box-shadow:0 22px 65px rgba(0,0,0,.2)}
+  body.receiver-page .setup-card>label{display:block;margin-bottom:8px;color:var(--mut);font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+  body.receiver-page .setup-card input{padding:14px 12px;border:1px solid rgba(218,231,217,.17);background:#0d1418;font-size:30px;letter-spacing:.2em}
+  body.receiver-page .setup-card #scan{background:transparent;border:1px solid var(--line);color:var(--fg);font-size:14px}
+  body.receiver-page .setup-card #go{margin-top:16px}
+  body.receiver-page .setup-card .status{padding-top:2px}
+  body.receiver-page .setup-note{grid-column:1 / -1;margin:0;padding:16px 0;border-top:1px solid rgba(218,231,217,.1);font-size:13px}
+  body.receiver-page #live{padding:30px;border:1px solid rgba(218,231,217,.12);border-radius:24px;background:linear-gradient(145deg,rgba(26,36,39,.88),rgba(17,25,29,.92));box-shadow:0 22px 65px rgba(0,0,0,.2);text-align:center}
+  body.receiver-page .connected-header{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:32px;font-weight:500;letter-spacing:-.03em}
+  body.receiver-page .audio-indicator{height:150px;margin:12px auto}
+  body.receiver-page .audio-indicator i{width:7px;height:26px;background:var(--acc)}
+  body.receiver-page #verdict{font-size:14px}
+  body.receiver-page .receiver-actions{display:flex;gap:12px;margin-top:22px}
+  body.receiver-page .receiver-actions button{margin:0;flex:1}
+  body.receiver-page #stop{border:1px solid var(--line);background:transparent;color:var(--fg);font-size:14px}
+  body.receiver-page #reconnect{background:var(--acc);color:#11180a;font-size:14px}
+  body.receiver-page .output-toggle .output-btn,body.receiver-page .delay-presets button{margin:0;font-size:13px}
+  body.receiver-page .delay-presets button.active{background:var(--acc);border-color:var(--acc);color:#10170a}
+  body.receiver-page .delay-panel>span{font-size:10px;letter-spacing:.14em}
+  body.receiver-page .settings-dialog .dialog-section .delay-panel{margin:0}
+  body.receiver-page .settings-dialog .dialog-section .output-toggle{margin:0}
+  @media(max-width:640px){
+    body.receiver-page .app-header{margin-bottom:38px}
+    body.receiver-page #setup{grid-template-columns:1fr;gap:20px}
+    body.receiver-page .setup-note{grid-column:1}
+    body.receiver-page #live{padding:24px 18px}
+  }
+</style></head><body class="receiver-page"><main class="app-main">
+<header class="app-header">
+  <a class="app-brand" href="/" aria-label="PC Speaker home">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M17 9a5 5 0 0 1 0 6"/><path d="M19.5 6.5a9 9 0 0 1 0 11"/></svg>
+    </span>
+    <span class="app-brand-copy"><strong>PC Speaker</strong><span>Audio receiver</span></span>
+  </a>
+  <div class="app-header-actions">
+    <span class="connection-chip" id="receiver-chip">Not connected</span>
+    <button class="icon-button" id="receiver-settings-open" type="button" aria-label="Open audio settings" title="Audio settings">⚙</button>
+  </div>
+</header>
 
 <!-- SCREEN 1: enter code -->
 <section id="setup">
-  <h1>PC Speaker</h1><p>Enter the 6-digit code shown on your PC.</p>
-  <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="off" aria-describedby="code-hint">
-  <p id="code-hint" role="status" aria-live="polite"></p>
-  <button id="scan" class="ghost" type="button" aria-label="Scan QR code with camera">
-    <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-      <path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/>
-      <circle cx="12" cy="13" r="4"/>
-    </svg>
-    Scan QR code
-  </button>
-  <div id="scanner" hidden>
-    <video id="scanner-video" playsinline></video>
-    <p id="scan-msg" aria-live="polite">Point your camera at the QR code on your PC.</p>
-    <button id="close-scan" class="ghost" type="button">Cancel scan</button>
+  <div class="setup-copy">
+    <p class="eyebrow">A better way to listen</p>
+    <h1 class="receiver-title">Take your PC audio with you.</h1>
+    <p class="receiver-description">Connect this device to your PC in seconds. Your audio streams directly over your local connection.</p>
   </div>
-  <div class="setup-divider">or enter manually</div>
-  <button id="go">Start listening</button>
-  <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">Not connected</span></div>
-  <small>Use your iPhone volume buttons or the PC's per-device volume control.</small>
+  <div class="setup-card">
+    <label for="code">Six-digit pairing code</label>
+    <input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="off" aria-describedby="code-hint">
+    <p id="code-hint" role="status" aria-live="polite"></p>
+    <button id="scan" class="ghost" type="button" aria-label="Scan QR code with camera">
+      <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/>
+        <circle cx="12" cy="13" r="4"/>
+      </svg>
+      Scan QR code
+    </button>
+    <div id="scanner" hidden>
+      <video id="scanner-video" playsinline></video>
+      <p id="scan-msg" aria-live="polite">Point your camera at the QR code on your PC.</p>
+      <button id="close-scan" class="ghost" type="button">Cancel scan</button>
+    </div>
+    <div class="setup-divider">or enter manually</div>
+    <button id="go">Start listening</button>
+    <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">Not connected</span></div>
+  </div>
+  <small class="setup-note">Use your phone's volume buttons for listening level. You can adjust delay and output in settings.</small>
 </section>
 
 <!-- SCREEN 2: connected -->
 <section id="live" hidden>
-  <h1 class="connected-header" id="connected-pc-name">Connected to Office PC</h1>
-  <p class="connected-sub" id="connected-status">Playing system audio · 18 ms</p>
+  <h1 class="connected-header" id="connected-pc-name">PC Speaker</h1>
+  <p class="connected-sub" id="connected-status">Waiting for audio stream</p>
   <div class="audio-indicator idle" id="sync-indicator" aria-hidden="true">
     <i></i><i></i><i></i><i></i><i></i>
   </div>
   <p id="verdict" role="status" aria-live="polite">Waiting for audio…</p>
-  <div class="output-toggle" role="group" aria-label="Audio output">
-    <button type="button" class="output-btn active" data-output="speaker">Speaker</button>
-    <button type="button" class="output-btn" data-output="headphones">Headphones</button>
+  <div class="receiver-actions">
+    <button id="reconnect" hidden>Reconnect</button>
+    <button id="stop" class="ghost">Disconnect</button>
   </div>
-  <div class="delay-panel" role="group" aria-label="Audio delay presets">
-    <span>Delay preset</span>
-    <div class="delay-presets">
-      <button type="button" data-delay="20">Balanced</button>
-      <button type="button" data-delay="100">Stable</button>
-    </div>
-    <div class="delay-descriptions" aria-hidden="true">
-      <span>Lower delay · may crackle</span>
-      <span>More stable · more delay</span>
-    </div>
-  </div>
-  <button id="reconnect" class="ghost" hidden>Reconnect</button>
-  <button id="stop" class="ghost">Disconnect</button>
 </section>
+
+<dialog id="receiver-settings" class="settings-dialog" aria-labelledby="receiver-settings-title">
+  <div class="dialog-header">
+    <div><p class="eyebrow">PC Speaker</p><h2 id="receiver-settings-title">Listening settings</h2><p>Adjust how audio plays on this device.</p></div>
+    <button class="icon-button" type="button" data-close-settings aria-label="Close settings">×</button>
+  </div>
+  <div class="dialog-body">
+    <section class="dialog-section">
+      <h3>Audio output</h3>
+      <div class="output-toggle" role="group" aria-label="Audio output">
+        <button type="button" class="output-btn active" data-output="speaker">Speaker</button>
+        <button type="button" class="output-btn" data-output="headphones">Headphones</button>
+      </div>
+    </section>
+    <section class="dialog-section">
+      <div class="delay-panel" role="group" aria-label="Audio delay presets">
+        <span>Playback stability</span>
+        <div class="delay-presets">
+          <button type="button" data-delay="20">Balanced</button>
+          <button type="button" data-delay="100">Stable</button>
+        </div>
+        <div class="delay-descriptions" aria-hidden="true">
+          <span>Lower delay · may crackle</span>
+          <span>More stable · more delay</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</dialog>
 
 <audio id="player" playsinline></audio>
 </main>
+<aside class="pwa-install" id="pwa-install-banner" role="region" aria-label="Install PC Speaker" aria-live="polite" aria-atomic="true" hidden>
+  <span class="pwa-install__icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m8 10 4 4 4-4"/><path d="M5 17v3h14v-3"/></svg>
+  </span>
+  <span class="pwa-install__copy"><strong id="pwa-install-title">Install PC Speaker</strong><p id="pwa-install-message">Add it to your home screen for one-tap listening.</p></span>
+  <button class="pwa-install__action" id="pwa-install-button" type="button" aria-labelledby="pwa-install-title">Install</button>
+  <button class="pwa-install__dismiss" id="pwa-install-dismiss" type="button" aria-label="Dismiss install prompt">×</button>
+</aside>
 <script src="/lib/peerjs.min.js"></script>
 <script src="/lib/qr-scanner.umd.min.js"></script>
 <script>
@@ -155,12 +232,14 @@ function setSetupStatus(t, c = '') { $('msg').textContent = t; $('status').class
 function setPill(t, c = '') {
   const status = $('connected-status');
   if (status) status.textContent = t;
+  $('receiver-chip').textContent = c === 'ok' ? 'Connected' : c === 'bad' ? 'Check connection' : 'Connecting';
+  $('receiver-chip').classList.toggle('is-connected', c === 'ok');
   const indicator = $('sync-indicator');
   if (indicator) indicator.className = 'audio-indicator ' + (c === 'ok' ? 'active good' : c === 'bad' ? 'active low' : 'idle');
 }
 function setPCName(name) {
   const el = $('connected-pc-name');
-  if (el) el.textContent = 'Connected to ' + (name || 'Office PC');
+  if (el) el.textContent = name ? 'Connected to ' + name : 'PC Speaker';
 }
 
 function setChannelMode(mode) {
@@ -329,6 +408,13 @@ document.querySelectorAll('.delay-presets button').forEach(button => {
   button.onclick = () => setDelayPreset(Number(button.dataset.delay));
 });
 setDelayPreset(targetMs, false);
+
+const receiverSettings = $('receiver-settings');
+$('receiver-settings-open').onclick = () => receiverSettings.showModal();
+receiverSettings.querySelector('[data-close-settings]').onclick = () => receiverSettings.close();
+receiverSettings.addEventListener('click', event => {
+  if (event.target === receiverSettings) receiverSettings.close();
+});
 
 // Output toggle buttons
 document.querySelectorAll('.output-btn').forEach(btn => {

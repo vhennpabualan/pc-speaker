@@ -1,8 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101826"><link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0d1218"><link rel="manifest" href="/manifest.json"><meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PC Speaker"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/style.css">
+<script src="/install.js" defer></script>
 <style>
   [hidden]{display:none!important}
   #qr{display:block;margin:16px auto 4px;width:210px;height:210px;border-radius:12px;image-rendering:pixelated}
@@ -85,20 +86,80 @@
   .stop-btn{width:100%;margin-top:6px;padding:14px;border:2px solid #2b3a57;border-radius:14px;background:transparent;color:var(--fg);font-size:16px;font-weight:700;cursor:pointer}
   .stop-btn:hover:not(:disabled){border-color:#ff8585;color:var(--bad);filter:brightness(1.05)}
   .stop-btn:disabled{opacity:.45;cursor:default}
-</style><title>Send PC audio</title></head><body><main>
+  body.sender-page #session:not([hidden]){display:block}
+  body.sender-page .session-dashboard{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(240px,.7fr);gap:22px;align-items:start}
+  body.sender-page .session-main,body.sender-page .session-sidebar{padding:26px;border:1px solid rgba(218,231,217,.12);border-radius:22px;background:linear-gradient(145deg,rgba(26,36,39,.88),rgba(17,25,29,.92));box-shadow:0 22px 65px rgba(0,0,0,.2)}
+  body.sender-page .session-header{margin:0 0 6px}
+  body.sender-page .session-intro{margin:0 0 18px;font-size:14px}
+  body.sender-page #session-status{margin:0;padding:12px 0;border-top:1px solid rgba(218,231,217,.1);border-bottom:1px solid rgba(218,231,217,.1)}
+  body.sender-page #session .session-count{margin:22px 0 2px;font-size:48px}
+  body.sender-page #session .session-label{margin:0 0 24px;font-size:12px}
+  body.sender-page #session .section-label{margin-top:6px;color:var(--mut);font-size:10px}
+  body.sender-page #session #device-list{min-height:72px}
+  body.sender-page #session #device-list:empty::after{content:"No listeners yet. Scan the code on a phone to connect.";display:block;padding:18px;border:1px dashed rgba(218,231,217,.18);border-radius:16px;color:var(--mut);font-size:13px}
+  body.sender-page #session #device-delays{margin:14px 0 0}
+  body.sender-page .session-sidebar{display:grid;gap:12px}
+  body.sender-page .sidebar-stat{padding:4px 0 16px;border-bottom:1px solid rgba(218,231,217,.1)}
+  body.sender-page .sidebar-stat strong{display:block;font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:34px;font-weight:500;line-height:1.15}
+  body.sender-page .sidebar-stat span{color:var(--mut);font-size:12px}
+  body.sender-page #session #toggle-pairing,body.sender-page #session #stop-sharing{margin:0}
+  body.sender-page .session-header h1{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:32px;font-weight:500;letter-spacing:-.03em}
+  body.sender-page .live-label{padding:7px 10px;border:1px solid rgba(198,243,106,.22);border-radius:999px;background:rgba(198,243,106,.07);font-size:10px;letter-spacing:.1em}
+  body.sender-page #session .session-count{color:var(--acc)}
+  body.sender-page #session .section-label{margin-top:6px;color:var(--mut);font-size:10px}
+  body.sender-page #pairing{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.75fr);gap:14px 42px;align-items:center;margin-top:8px}
+  body.sender-page #pairing>div:first-child{grid-column:1;grid-row:1 / span 2;align-self:center}
+  body.sender-page #pairing .pairing-card{grid-column:2;grid-row:1 / span 4;display:grid;grid-template-columns:1fr 180px;grid-template-rows:auto auto;gap:4px 12px;align-items:center;margin:0;padding:24px;border:1px solid rgba(218,231,217,.12);border-radius:22px;background:linear-gradient(145deg,rgba(26,36,39,.88),rgba(17,25,29,.92));text-align:center}
+  body.sender-page #pairing .pairing-card .code{grid-column:1;grid-row:1;font-size:35px;letter-spacing:.09em}
+  body.sender-page #pairing #qr{grid-column:2;grid-row:1 / span 2;width:150px;height:150px;margin:0 auto;border:7px solid #fff;border-radius:12px}
+  body.sender-page #pairing .pairing-card p{grid-column:1;grid-row:2;margin:0;font-size:12px}
+  body.sender-page #pairing #start{grid-column:1;grid-row:3;max-width:290px;margin:18px 0 0;padding:15px 20px;text-align:center}
+  body.sender-page #pairing #status{grid-column:1;grid-row:4;margin:0;align-self:start}
+  body.sender-page #pairing>small{grid-column:1;grid-row:5;max-width:620px;margin:12px 0 0}
+  body.sender-page .device-card{border-color:rgba(218,231,217,.12);background:rgba(255,255,255,.025)}
+  body.sender-page .device-icon{background:rgba(198,243,106,.1)}
+  body.sender-page .connect-btn{border-color:var(--line)}
+  body.sender-page .connect-btn.connected{background:var(--acc);border-color:var(--acc)}
+  body.sender-page .device-delay-row{border-color:rgba(218,231,217,.12);background:rgba(255,255,255,.025)}
+  body.sender-page .stop-btn{border-color:rgba(255,140,115,.35);color:var(--bad)}
+  body.sender-page .connection-details{border-color:rgba(218,231,217,.12)}
+  body.sender-page .connection-details summary{list-style:none}
+  body.sender-page .connection-details summary::-webkit-details-marker{display:none}
+  body.sender-page .connection-details summary::after{content:"+";float:right;color:var(--acc);font-size:19px;line-height:1}
+  body.sender-page .connection-details[open] summary::after{content:"−"}
+  body.sender-page .source-toggle .source-btn{min-width:0;text-align:center}
+  body.sender-page .dialog-section .connection-details{margin:0}
+  body.sender-page .settings-dialog .forget-setting{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  body.sender-page .settings-dialog .forget-setting p{margin:0;font-size:13px}
+  body.sender-page #forget-devices{width:auto;margin:0;padding:10px 14px;border:1px solid rgba(255,140,115,.3);color:var(--bad);font-size:12px}
+  @media(max-width:760px){
+    body.sender-page #pairing{grid-template-columns:1fr;gap:14px}
+    body.sender-page #pairing>div:first-child,body.sender-page #pairing .pairing-card,
+    body.sender-page #pairing #start,body.sender-page #pairing #status,body.sender-page #pairing>small{grid-column:1;grid-row:auto}
+    body.sender-page #pairing .pairing-card{grid-template-columns:1fr 150px}
+    body.sender-page #pairing #start{max-width:none;margin:0}
+    body.sender-page .session-dashboard{grid-template-columns:1fr}
+  }
+  @media(max-width:460px){
+    body.sender-page #pairing .pairing-card{grid-template-columns:1fr}
+    body.sender-page #pairing .pairing-card .code,body.sender-page #pairing #qr,body.sender-page #pairing .pairing-card p{grid-column:1;grid-row:auto}
+    body.sender-page #pairing #qr{margin:14px auto}
+    body.sender-page .session-main,body.sender-page .session-sidebar{padding:20px 18px}
+  }
+</style><title>Send PC audio</title></head><body class="sender-page"><main class="app-main">
   <!-- Header -->
-  <div class="sender-header">
-    <h1>PC Sender</h1>
-    <button class="settings" id="sender-settings" type="button" title="Connection settings" aria-label="Connection settings">⚙</button>
-  </div>
-
-  <!-- Audio source -->
-  <h2 class="section-label">Audio source</h2>
-  <div class="source-toggle">
-    <button type="button" class="source-btn active" data-source="system">System audio</button>
-    <button type="button" class="source-btn" data-source="app">One app</button>
-    <button type="button" class="source-btn" data-source="mic">Mic</button>
-  </div>
+  <header class="app-header">
+    <a class="app-brand" href="/" aria-label="PC Speaker home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M17 9a5 5 0 0 1 0 6"/><path d="M19.5 6.5a9 9 0 0 1 0 11"/></svg>
+      </span>
+      <span class="app-brand-copy"><strong>PC Speaker</strong><span>Audio sender</span></span>
+    </a>
+    <div class="app-header-actions">
+      <span class="connection-chip" id="connection-chip">Ready to connect</span>
+      <button class="icon-button" id="sender-settings" type="button" title="Open settings" aria-label="Open settings">⚙</button>
+    </div>
+  </header>
 
   <!-- Approval dialog (existing flow) -->
   <section id="approval" class="approval" aria-labelledby="approval-title" aria-live="polite" hidden>
@@ -110,72 +171,99 @@
 
   <!-- Pairing section -->
   <section id="pairing">
-    <p>Open this page on your PC in Chrome or Edge.</p>
+    <div>
+      <p class="eyebrow">Private, direct connection</p>
+      <h1 class="page-title">Your sound,<br>where you need it.</h1>
+      <p class="page-intro">Pair your phone with this PC, then stream audio over a direct connection. No account required.</p>
+    </div>
     <div class="pairing-card">
       <div class="code" id="code" aria-label="Pairing code">······</div>
       <canvas id="qr" width="210" height="210" aria-label="Pairing QR code"></canvas>
-      <p>Scan with your iPhone camera, or enter this code.</p>
+      <p>Scan with your phone camera<br>or enter this code.</p>
     </div>
     <button id="start" disabled>Share system audio</button>
     <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">Connecting…</span></div>
-    <details class="connection-details">
-      <summary>Connection details</summary>
-      <dl>
-        <dt>Pairing code</dt><dd id="pairing-code-detail">······</dd>
-        <dt>PC address</dt><dd id="pc-address-detail">—</dd>
-        <dt>Connection</dt><dd>Peer-to-peer audio</dd>
-      </dl>
-      <button class="ghost copy-link" type="button">Copy receiver link</button>
-    </details>
-    <small>New devices need approval; approved devices reconnect automatically. In the share window, choose <b>Entire screen</b> and turn on <b>Share system audio</b>.</small>
+    <small>For system audio, choose <b>Entire screen</b> in the share window and enable <b>Share system audio</b>. New devices require your approval.</small>
   </section>
 
   <!-- Session / streaming section -->
   <section id="session" hidden>
-    <div class="session-header"><h1>Audio is live</h1><span class="live-label">Live</span></div>
-    <p>Keep this PC tab open while listening.</p>
-    <div class="status" id="session-status" role="status" aria-live="polite"><span class="dot"></span><span id="session-msg">Waiting for connection</span></div>
-    <div class="session-count" id="device-count">0</div>
-    <p class="session-label">connected devices</p>
-    <label class="auto-align-toggle"><input id="auto-align" type="checkbox" checked> Auto-align devices</label>
-
-    <!-- Device list in screenshot style -->
-    <h2 class="section-label">Send to</h2>
-    <div id="device-list" class="device-list-container"></div>
-
-    <!-- Existing device delay rows (kept for compatibility) -->
-    <div id="device-delays" class="device-delays" aria-label="Connected device audio delays"></div>
-
-    <details class="connection-details" open>
-      <summary>Connection details</summary>
-      <dl>
-        <dt>Pairing code</dt><dd id="session-code-detail">······</dd>
-        <dt>PC address</dt><dd id="session-address-detail">—</dd>
-        <dt>Devices</dt><dd id="session-device-detail">0 connected</dd>
-      </dl>
-      <button class="ghost copy-link" type="button">Copy receiver link</button>
-    </details>
-    <button id="toggle-pairing" type="button" aria-expanded="false">Show pairing code</button>
-
-    <!-- Volume -->
-    <h2 class="section-label">Volume</h2>
-    <div class="volume-row">
-      <span class="volume-value" id="global-volume-value">70%</span>
+    <div class="session-dashboard">
+      <div class="session-main">
+        <div class="session-header"><h1>Audio is live</h1><span class="live-label">Live</span></div>
+        <p class="session-intro">Your stream is ready. Keep this window open while listening.</p>
+        <div class="status" id="session-status" role="status" aria-live="polite"><span class="dot"></span><span id="session-msg">Waiting for connection</span></div>
+        <div class="session-count" id="device-count">0</div>
+        <p class="session-label">listeners online</p>
+        <h2 class="section-label">Listening devices</h2>
+        <div id="device-list" class="device-list-container"></div>
+        <div id="device-delays" class="device-delays" aria-label="Connected device audio delays"></div>
+      </div>
+      <aside class="session-sidebar" aria-label="Session actions">
+        <div class="sidebar-stat"><strong>Private</strong><span>Direct peer-to-peer stream</span></div>
+        <button id="toggle-pairing" type="button" aria-expanded="false">Show pairing code</button>
+        <button id="stop-sharing" class="stop-btn" type="button">Stop streaming</button>
+      </aside>
     </div>
-    <input type="range" min="0" max="100" step="5" value="70" class="volume-slider" id="global-volume">
-
-    <!-- Latency mode -->
-    <h2 class="section-label">Latency mode</h2>
-    <div class="latency-toggle">
-      <button type="button" class="mode-btn active" data-mode="low">Low</button>
-      <button type="button" class="mode-btn" data-mode="stable">Stable</button>
-    </div>
-
-    <button id="stop-sharing" class="stop-btn" type="button">Stop streaming</button>
   </section>
 
-  <button id="forget-devices" class="ghost" type="button" hidden>Forget approved devices</button>
+  <dialog id="settings-modal" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-header">
+      <div><p class="eyebrow">PC Speaker</p><h2 id="settings-title">Settings</h2><p>Fine-tune your audio session.</p></div>
+      <button class="icon-button" type="button" data-close-settings aria-label="Close settings">×</button>
+    </div>
+    <div class="dialog-body">
+      <section class="dialog-section">
+        <h3>Audio source</h3>
+        <div class="source-toggle" role="group" aria-label="Audio source">
+          <button type="button" class="source-btn active" data-source="system">System</button>
+          <button type="button" class="source-btn" data-source="app">One app</button>
+          <button type="button" class="source-btn" data-source="mic">Microphone</button>
+        </div>
+      </section>
+      <section class="dialog-section">
+        <h3>Output level <output class="volume-value" id="global-volume-value">70%</output></h3>
+        <input type="range" min="0" max="100" step="5" value="70" class="volume-slider" id="global-volume" aria-label="Master output volume">
+      </section>
+      <section class="dialog-section">
+        <h3>Stream quality</h3>
+        <div class="latency-toggle" role="group" aria-label="Latency mode">
+          <button type="button" class="mode-btn active" data-mode="low">Low latency</button>
+          <button type="button" class="mode-btn" data-mode="stable">More stable</button>
+        </div>
+      </section>
+      <section class="dialog-section">
+        <label class="auto-align-toggle"><input id="auto-align" type="checkbox" checked> Automatically align device playback</label>
+      </section>
+      <section class="dialog-section" id="pairing-connection-settings">
+        <details class="connection-details">
+          <summary>Connection details</summary>
+          <dl><dt>Pairing code</dt><dd id="pairing-code-detail">······</dd><dt>PC address</dt><dd id="pc-address-detail">—</dd><dt>Connection</dt><dd>Peer-to-peer audio</dd></dl>
+          <button class="ghost copy-link" type="button">Copy receiver link</button>
+        </details>
+      </section>
+      <section class="dialog-section" id="session-connection-settings" hidden>
+        <details class="connection-details" open>
+          <summary>Connection details</summary>
+          <dl><dt>Pairing code</dt><dd id="session-code-detail">······</dd><dt>PC address</dt><dd id="session-address-detail">—</dd><dt>Devices</dt><dd id="session-device-detail">0 connected</dd></dl>
+          <button class="ghost copy-link" type="button">Copy receiver link</button>
+        </details>
+      </section>
+      <section class="dialog-section forget-setting">
+        <p>Remove remembered devices that were previously approved on this PC.</p>
+        <button id="forget-devices" class="ghost" type="button" hidden>Forget devices</button>
+      </section>
+    </div>
+  </dialog>
 </main>
+<aside class="pwa-install" id="pwa-install-banner" role="region" aria-label="Install PC Speaker" aria-live="polite" aria-atomic="true" hidden>
+  <span class="pwa-install__icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m8 10 4 4 4-4"/><path d="M5 17v3h14v-3"/></svg>
+  </span>
+  <span class="pwa-install__copy"><strong id="pwa-install-title">Install PC Speaker</strong><p id="pwa-install-message">Add it to your home screen for one-tap listening.</p></span>
+  <button class="pwa-install__action" id="pwa-install-button" type="button" aria-labelledby="pwa-install-title">Install</button>
+  <button class="pwa-install__dismiss" id="pwa-install-dismiss" type="button" aria-label="Dismiss install prompt">×</button>
+</aside>
 <script src="/lib/peerjs.min.js"></script>
 <script src="/lib/Qrcode.js"></script>
 <script>
@@ -218,6 +306,8 @@ const newCode = () => String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
 
 function update() {
   const n = Object.keys(calls).length;
+  $('connection-chip').textContent = stream ? (n ? 'Streaming live' : 'Waiting for listener') : 'Ready to connect';
+  $('connection-chip').classList.toggle('is-connected', !!stream);
   $('device-count').textContent = ids.size;
   $('session-device-detail').textContent = ids.size + ' connected';
   $('session-address-detail').textContent = location.host;
@@ -752,8 +842,8 @@ function callIt(id) {
   c.on('close', () => {
     stopBitrateMonitoring(state);
     state.connectionSummary = 'Disconnected';
-    updateDeviceRow(state);
     if (calls[id] === c) delete calls[id];
+    updateDeviceRow(state);
     update();
   });
   update();
@@ -869,6 +959,8 @@ function stopSharing() {
   closeAudioContext();
   if (display) display.getTracks().forEach(t => t.stop());
   display = null; stream = null;
+  $('connection-chip').textContent = 'Ready to connect';
+  $('connection-chip').classList.remove('is-connected');
   $('start').disabled = false;
   $('session').hidden = true; $('pairing').hidden = false;
   $('toggle-pairing').textContent = 'Show pairing code';
@@ -1050,26 +1142,32 @@ $('toggle-pairing').onclick = () => {
 $('stop-sharing').onclick = stopSharing;
 
 function openSenderSettings() {
-  const sessionDetails = document.querySelector('#session .connection-details');
-  if (!$('session').hidden && sessionDetails) {
-    sessionDetails.open = true;
-    sessionDetails.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  } else {
-    const pairingDetails = document.querySelector('#pairing .connection-details');
-    if (pairingDetails) {
-      pairingDetails.open = true;
-      pairingDetails.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }
+  $('pairing-connection-settings').hidden = !$('session').hidden;
+  $('session-connection-settings').hidden = $('session').hidden;
+  $('settings-modal').showModal();
 }
 $('sender-settings').onclick = openSenderSettings;
+$('settings-modal').querySelector('[data-close-settings]').onclick = () => $('settings-modal').close();
+$('settings-modal').addEventListener('click', event => {
+  if (event.target === $('settings-modal')) $('settings-modal').close();
+});
 
 // Global volume slider
 const globalVolumeSlider = $('global-volume');
 const globalVolumeValue = $('global-volume-value');
+const savedMasterVolume = localStorage.getItem('pcspk-master-volume');
+if (savedMasterVolume !== null) {
+  const parsedMasterVolume = Number(savedMasterVolume);
+  if (Number.isInteger(parsedMasterVolume) && parsedMasterVolume >= 0 && parsedMasterVolume <= 100) {
+    masterVolume = parsedMasterVolume;
+    globalVolumeSlider.value = String(masterVolume);
+    globalVolumeValue.textContent = masterVolume + '%';
+  }
+}
 globalVolumeSlider.oninput = () => {
   masterVolume = Number(globalVolumeSlider.value);
   globalVolumeValue.textContent = masterVolume + '%';
+  localStorage.setItem('pcspk-master-volume', String(masterVolume));
   connectionStates.forEach(state => {
     applyDeviceVolume(state);
   });
@@ -1081,6 +1179,9 @@ document.querySelectorAll('.source-btn').forEach(btn => {
     document.querySelectorAll('.source-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const nextSource = btn.dataset.source;
+    $('start').textContent = nextSource === 'mic' ? 'Share microphone audio'
+      : nextSource === 'app' ? 'Share one app'
+      : 'Share system audio';
     if (nextSource !== audioSourceMode) {
       audioSourceMode = nextSource;
       if (stream) stopSharing();
