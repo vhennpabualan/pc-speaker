@@ -246,6 +246,7 @@ function setChannelMode(mode) {
   if (mode !== null && !['stereo', 'left', 'right'].includes(mode)) return;
   channelMode = mode;
   const indicator = $('channel-route');
+  if (!indicator) return;
   indicator.className = 'channel-route' + (mode ? ' assigned' : '');
   indicator.textContent = mode === 'left' ? 'This phone receives: LEFT (sent to both output channels)'
     : mode === 'right' ? 'This phone receives: RIGHT (sent to both output channels)'
@@ -255,6 +256,7 @@ function setChannelMode(mode) {
 
 function setHostMuted(muted) {
   const indicator = $('host-audio-state');
+  if (!indicator) return;
   indicator.hidden = !muted;
   indicator.textContent = muted ? 'This device is muted on the PC.' : '';
 }
