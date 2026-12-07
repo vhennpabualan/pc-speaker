@@ -41,6 +41,14 @@
   .setup-divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--mut);font-size:12px}
   .setup-divider::before,.setup-divider::after{content:"";height:1px;background:var(--line);flex:1}
   #code-hint{min-height:18px;margin:8px 0 0;font-size:13px}
+
+  /* ---- New receiver UI (screenshot-style) ---- */
+  .connected-header{margin:0 0 4px;font-size:20px;font-weight:700;color:var(--fg);text-align:center}
+  .connected-sub{color:var(--mut);font-size:13px;margin:0 0 16px;text-align:center}
+  .output-toggle{display:flex;gap:8px;margin:0 0 20px}
+  .output-btn{flex:1;padding:12px;border:2px solid #2b3a57;border-radius:10px;background:transparent;color:var(--fg);font-size:14px;font-weight:600;cursor:pointer}
+  .output-btn:hover:not(.active){border-color:#3d506b;filter:brightness(1.05)}
+  .output-btn.active{background:var(--acc);color:#08202a;border-color:var(--acc)}
 </style></head><body><main>
 
 <!-- SCREEN 1: enter code -->
@@ -68,13 +76,16 @@
 
 <!-- SCREEN 2: connected -->
 <section id="live" hidden>
-  <span class="pill" id="pill" role="status" aria-live="polite">Connecting…</span>
-  <p class="channel-route" id="channel-route" role="status" aria-live="polite">Waiting for channel assignment from PC</p>
-  <p class="channel-route" id="host-audio-state" role="status" aria-live="polite" hidden></p>
+  <h1 class="connected-header" id="connected-pc-name">Connected to Office PC</h1>
+  <p class="connected-sub" id="connected-status">Playing system audio · 18 ms</p>
   <div class="audio-indicator idle" id="sync-indicator" aria-hidden="true">
     <i></i><i></i><i></i><i></i><i></i>
   </div>
   <p id="verdict" role="status" aria-live="polite">Waiting for audio…</p>
+  <div class="output-toggle" role="group" aria-label="Audio output">
+    <button type="button" class="output-btn active" data-output="speaker">Speaker</button>
+    <button type="button" class="output-btn" data-output="headphones">Headphones</button>
+  </div>
   <div class="delay-panel" role="group" aria-label="Audio delay presets">
     <span>Delay preset</span>
     <div class="delay-presets">
@@ -141,7 +152,16 @@ if (/^\d{6}$/.test(qrCode || '')) {
 
 function show(view) { $('setup').hidden = view !== 'setup'; $('live').hidden = view !== 'live'; }
 function setSetupStatus(t, c = '') { $('msg').textContent = t; $('status').className = 'status ' + c; }
-function setPill(t, c = '') { $('pill').textContent = t; $('pill').className = 'pill ' + c; }
+function setPill(t, c = '') {
+  const status = $('connected-status');
+  if (status) status.textContent = t;
+  const indicator = $('sync-indicator');
+  if (indicator) indicator.className = 'audio-indicator ' + (c === 'ok' ? 'active good' : c === 'bad' ? 'active low' : 'idle');
+}
+function setPCName(name) {
+  const el = $('connected-pc-name');
+  if (el) el.textContent = 'Connected to ' + (name || 'Office PC');
+}
 
 function setChannelMode(mode) {
   if (mode !== null && !['stereo', 'left', 'right'].includes(mode)) return;
@@ -281,6 +301,8 @@ function disconnect() {
   dataConnection = null;
   setChannelMode(null);
   setHostMuted(false);
+  setPCName(null);
+  setPill('Not connected');
   if (peer) peer.destroy();
   peer = null; call = null;
   audio.pause(); audio.srcObject = null;
@@ -307,6 +329,30 @@ document.querySelectorAll('.delay-presets button').forEach(button => {
   button.onclick = () => setDelayPreset(Number(button.dataset.delay));
 });
 setDelayPreset(targetMs, false);
+
+// Output toggle buttons
+document.querySelectorAll('.output-btn').forEach(btn => {
+  btn.onclick = async () => {
+    const output = btn.dataset.output;
+    if (!('setSinkId' in audio) || !navigator.mediaDevices?.enumerateDevices) {
+      setPill('Output selection is not supported in this browser', 'bad');
+      return;
+    }
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const outputs = devices.filter(device => device.kind === 'audiooutput');
+      const matching = outputs.find(device => output === 'headphones'
+        ? /headphone|earphone|earbud|wireless/i.test(device.label)
+        : /speaker|built-in|internal/i.test(device.label));
+      const sinkId = matching?.deviceId || (outputs.length === 1 ? outputs[0].deviceId : 'default');
+      await audio.setSinkId(sinkId);
+      document.querySelectorAll('.output-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    } catch (error) {
+      setPill('Could not switch output device', 'bad');
+    }
+  };
+});
 
 function unlockAudio() {
   audio.src = SILENT; audio.play().catch(() => {});

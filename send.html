@@ -45,54 +45,136 @@
   .device-channel-select{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #2b3a57;border-radius:8px;background:#101826;color:var(--fg)}
   .auto-align-toggle{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-weight:700}
   @media(max-width:480px){.device-delay-row{flex-basis:min(280px,calc(100vw - 76px))}}
+
+  /* ---- New sender UI (screenshot-style) ---- */
+  .sender-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+  .sender-header h1{margin:0;font-size:20px}
+  .sender-header .settings{width:24px;height:24px;border:1px solid #2b3a57;border-radius:6px;background:transparent;color:var(--fg);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px}
+
+  .section-label{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0 0 10px}
+
+  .source-toggle{display:flex;gap:8px}
+  .source-btn{flex:1;padding:10px 12px;border:2px solid #2b3a57;border-radius:10px;background:transparent;color:var(--fg);font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+  .source-btn:hover:not(.active){border-color:#3d506b;filter:brightness(1.05)}
+  .source-btn.active{background:var(--acc);color:#08202a;border-color:var(--acc)}
+
+  .device-card{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;margin:0 0 10px;border:1px solid #2b3a57;border-radius:14px;background:rgba(11,18,32,.34)}
+  .device-info{display:flex;align-items:center;gap:12px;flex:1}
+  .device-icon{width:34px;height:34px;border-radius:10px;background:#2b3a57;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .device-icon::after{content:"📱";font-size:18px}
+  .device-details{display:flex;flex-direction:column}
+  .device-name{font-weight:600;color:var(--fg);font-size:15px}
+  .device-conn{font-size:12px;color:var(--mut)}
+  .device-status{font-size:12px;font-weight:700}
+  .status-streaming{color:var(--acc)}
+  .status-available{color:var(--mut)}
+
+  .connect-btn{padding:8px 16px;border:2px solid #2b3a57;border-radius:8px;background:transparent;color:var(--fg);font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0}
+  .connect-btn:hover:not(.connected){border-color:#3d506b;filter:brightness(1.05)}
+  .connect-btn.connected{background:var(--acc);color:#08202a;border-color:var(--acc)}
+
+  .volume-row{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+  .volume-value{font-size:13px;font-weight:700;color:var(--fg)}
+  input.volume-slider{width:100%;margin-top:8px;accent-color:var(--acc)}
+
+  .latency-toggle{display:flex;gap:8px}
+  .mode-btn{flex:1;padding:10px;border:2px solid #2b3a57;border-radius:10px;background:transparent;color:var(--fg);font-size:14px;font-weight:600;cursor:pointer}
+  .mode-btn:hover:not(.active){border-color:#3d506b;filter:brightness(1.05)}
+  .mode-btn.active{background:var(--acc);color:#08202a;border-color:var(--acc)}
+
+  .stop-btn{width:100%;margin-top:6px;padding:14px;border:2px solid #2b3a57;border-radius:14px;background:transparent;color:var(--fg);font-size:16px;font-weight:700;cursor:pointer}
+  .stop-btn:hover:not(:disabled){border-color:#ff8585;color:var(--bad);filter:brightness(1.05)}
+  .stop-btn:disabled{opacity:.45;cursor:default}
 </style><title>Send PC audio</title></head><body><main>
-<section id="approval" class="approval" aria-labelledby="approval-title" aria-live="polite" hidden>
-  <h2 id="approval-title">Allow device?</h2>
-  <p id="approval-copy">A device wants to listen to this PC's audio.</p>
-  <button id="allow-device" type="button">Allow device</button>
-  <button id="deny-device" class="ghost" type="button">Decline</button>
-</section>
-<section id="pairing">
-<h1>Send PC audio</h1><p>Open this page on your PC in Chrome or Edge.</p>
-<div class="pairing-card">
-  <div class="code" id="code" aria-label="Pairing code">······</div>
-  <canvas id="qr" width="210" height="210" aria-label="Pairing QR code"></canvas>
-  <p>Scan with your iPhone camera, or enter this code.</p>
-</div>
-<button id="start" disabled>Share system audio</button>
-<div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">Connecting…</span></div>
-<details class="connection-details">
-  <summary>Connection details</summary>
-  <dl>
-    <dt>Pairing code</dt><dd id="pairing-code-detail">······</dd>
-    <dt>PC address</dt><dd id="pc-address-detail">—</dd>
-    <dt>Connection</dt><dd>Peer-to-peer audio</dd>
-  </dl>
-  <button class="ghost copy-link" type="button">Copy receiver link</button>
-</details>
-<small>New devices need approval; approved devices reconnect automatically. In the share window, choose <b>Entire screen</b> and turn on <b>Share system audio</b>.</small>
-</section>
-<section id="session" hidden>
-  <div class="session-header"><h1>Audio is live</h1><span class="live-label">Live</span></div>
-  <p>Keep this PC tab open while listening.</p>
-  <div class="status" id="session-status" role="status" aria-live="polite"><span class="dot"></span><span id="session-msg">Waiting for connection</span></div>
-  <div class="session-count" id="device-count">0</div>
-  <p class="session-label">connected devices</p>
-  <label class="auto-align-toggle"><input id="auto-align" type="checkbox" checked> Auto-align devices</label>
-  <div class="device-delays" id="device-delays" aria-label="Connected device audio delays"></div>
-  <details class="connection-details" open>
-    <summary>Connection details</summary>
-    <dl>
-      <dt>Pairing code</dt><dd id="session-code-detail">······</dd>
-      <dt>PC address</dt><dd id="session-address-detail">—</dd>
-      <dt>Devices</dt><dd id="session-device-detail">0 connected</dd>
-    </dl>
-    <button class="ghost copy-link" type="button">Copy receiver link</button>
-  </details>
-  <button id="toggle-pairing" type="button" aria-expanded="false">Show pairing code</button>
-  <button id="stop-sharing" class="ghost" type="button">Stop sharing</button>
-</section>
-<button id="forget-devices" class="ghost" type="button" hidden>Forget approved devices</button>
+  <!-- Header -->
+  <div class="sender-header">
+    <h1>PC Sender</h1>
+    <button class="settings" id="sender-settings" type="button" title="Connection settings" aria-label="Connection settings">⚙</button>
+  </div>
+
+  <!-- Audio source -->
+  <h2 class="section-label">Audio source</h2>
+  <div class="source-toggle">
+    <button type="button" class="source-btn active" data-source="system">System audio</button>
+    <button type="button" class="source-btn" data-source="app">One app</button>
+    <button type="button" class="source-btn" data-source="mic">Mic</button>
+  </div>
+
+  <!-- Approval dialog (existing flow) -->
+  <section id="approval" class="approval" aria-labelledby="approval-title" aria-live="polite" hidden>
+    <h2 id="approval-title">Allow device?</h2>
+    <p id="approval-copy">A device wants to listen to this PC's audio.</p>
+    <button id="allow-device" type="button">Allow device</button>
+    <button id="deny-device" class="ghost" type="button">Decline</button>
+  </section>
+
+  <!-- Pairing section -->
+  <section id="pairing">
+    <p>Open this page on your PC in Chrome or Edge.</p>
+    <div class="pairing-card">
+      <div class="code" id="code" aria-label="Pairing code">······</div>
+      <canvas id="qr" width="210" height="210" aria-label="Pairing QR code"></canvas>
+      <p>Scan with your iPhone camera, or enter this code.</p>
+    </div>
+    <button id="start" disabled>Share system audio</button>
+    <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">Connecting…</span></div>
+    <details class="connection-details">
+      <summary>Connection details</summary>
+      <dl>
+        <dt>Pairing code</dt><dd id="pairing-code-detail">······</dd>
+        <dt>PC address</dt><dd id="pc-address-detail">—</dd>
+        <dt>Connection</dt><dd>Peer-to-peer audio</dd>
+      </dl>
+      <button class="ghost copy-link" type="button">Copy receiver link</button>
+    </details>
+    <small>New devices need approval; approved devices reconnect automatically. In the share window, choose <b>Entire screen</b> and turn on <b>Share system audio</b>.</small>
+  </section>
+
+  <!-- Session / streaming section -->
+  <section id="session" hidden>
+    <div class="session-header"><h1>Audio is live</h1><span class="live-label">Live</span></div>
+    <p>Keep this PC tab open while listening.</p>
+    <div class="status" id="session-status" role="status" aria-live="polite"><span class="dot"></span><span id="session-msg">Waiting for connection</span></div>
+    <div class="session-count" id="device-count">0</div>
+    <p class="session-label">connected devices</p>
+    <label class="auto-align-toggle"><input id="auto-align" type="checkbox" checked> Auto-align devices</label>
+
+    <!-- Device list in screenshot style -->
+    <h2 class="section-label">Send to</h2>
+    <div id="device-list" class="device-list-container"></div>
+
+    <!-- Existing device delay rows (kept for compatibility) -->
+    <div id="device-delays" class="device-delays" aria-label="Connected device audio delays"></div>
+
+    <details class="connection-details" open>
+      <summary>Connection details</summary>
+      <dl>
+        <dt>Pairing code</dt><dd id="session-code-detail">······</dd>
+        <dt>PC address</dt><dd id="session-address-detail">—</dd>
+        <dt>Devices</dt><dd id="session-device-detail">0 connected</dd>
+      </dl>
+      <button class="ghost copy-link" type="button">Copy receiver link</button>
+    </details>
+    <button id="toggle-pairing" type="button" aria-expanded="false">Show pairing code</button>
+
+    <!-- Volume -->
+    <h2 class="section-label">Volume</h2>
+    <div class="volume-row">
+      <span class="volume-value" id="global-volume-value">70%</span>
+    </div>
+    <input type="range" min="0" max="100" step="5" value="70" class="volume-slider" id="global-volume">
+
+    <!-- Latency mode -->
+    <h2 class="section-label">Latency mode</h2>
+    <div class="latency-toggle">
+      <button type="button" class="mode-btn active" data-mode="low">Low</button>
+      <button type="button" class="mode-btn" data-mode="stable">Stable</button>
+    </div>
+
+    <button id="stop-sharing" class="stop-btn" type="button">Stop streaming</button>
+  </section>
+
+  <button id="forget-devices" class="ghost" type="button" hidden>Forget approved devices</button>
 </main>
 <script src="/lib/peerjs.min.js"></script>
 <script src="/lib/Qrcode.js"></script>
@@ -111,6 +193,9 @@ const BITRATE_SAMPLE_MS = 5000;
 
 let peer, stream, display, audioContext, audioSource;
 let autoAlign = true;
+let audioSourceMode = 'system';
+let latencyMode = 'low';
+let masterVolume = 70;
 const ids = new Set(), calls = {};
 const pendingConnections = [], connectionStates = new Map(), knownPeers = new Set();
 const deviceConnections = new Map();
@@ -190,6 +275,7 @@ function updateDeviceRow(state) {
   if (state.connectionValue)
     state.connectionValue.textContent = state.connectionSummary;
   state.delayValue.textContent = state.appliedDelayMs + ' ms';
+  updateDeviceCard(state);
 }
 
 function addDeviceRow(conn, state) {
@@ -351,6 +437,87 @@ function addDeviceRow(conn, state) {
   state.row = row;
   $('device-delays').appendChild(row);
   updateDeviceRow(state);
+  renderDeviceCard(state);
+}
+
+function renderDeviceCard(state) {
+  if (state.card) return;
+  const card = document.createElement('div');
+  card.className = 'device-card';
+  card.setAttribute('aria-label', state.deviceLabel + ' audio controls');
+
+  const info = document.createElement('div');
+  info.className = 'device-info';
+
+  const icon = document.createElement('div');
+  icon.className = 'device-icon';
+
+  const details = document.createElement('div');
+  details.className = 'device-details';
+
+  const name = document.createElement('div');
+  name.className = 'device-name';
+  name.textContent = state.deviceLabel;
+
+  const conn = document.createElement('div');
+  conn.className = 'device-conn';
+  conn.textContent = 'Wi-Fi · ' + (state.reportedMs != null ? state.reportedMs + ' ms' : '—');
+
+  details.append(name, conn);
+  info.append(icon, details);
+
+  const status = document.createElement('div');
+  status.className = 'device-status status-streaming';
+  status.textContent = 'Streaming';
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'connect-btn connected';
+  btn.textContent = 'Disconnect';
+  btn.onclick = () => {
+    const id = state.connection.peer;
+    const c = calls[id];
+    if (c) {
+      c.close();
+      delete calls[id];
+      update();
+    } else if (stream) {
+      callIt(id);
+    }
+  };
+
+  card.append(info, status, btn);
+  state.card = card;
+  state.cardStatus = status;
+  state.cardConn = conn;
+  state.cardBtn = btn;
+  $('device-list').appendChild(card);
+}
+
+function updateDeviceCard(state) {
+  if (!state.card) return;
+  const id = state.connection.peer;
+  const connected = !!calls[id];
+  if (state.cardConn) {
+    state.cardConn.textContent = 'Wi-Fi · ' + (state.reportedMs != null ? state.reportedMs + ' ms' : '—');
+  }
+  if (state.cardStatus) {
+    state.cardStatus.textContent = connected ? 'Streaming' : 'Available';
+    state.cardStatus.className = 'device-status ' + (connected ? 'status-streaming' : 'status-available');
+  }
+  if (state.cardBtn) {
+    state.cardBtn.textContent = connected ? 'Disconnect' : 'Connect';
+    state.cardBtn.className = 'connect-btn ' + (connected ? 'connected' : '');
+  }
+}
+
+function removeDeviceCard(state) {
+  if (state.card && state.card.parentNode) {
+    state.card.parentNode.removeChild(state.card);
+  }
+  state.card = null;
+  state.cardStatus = null;
+  state.cardConn = null;
 }
 
 function applyDeviceDelay(state) {
@@ -422,7 +589,7 @@ function syncDeviceAudioState(state) {
 
 function applyDeviceVolume(state) {
   if (!audioContext || !state.volumeNode) return;
-  const gain = state.muted ? 0 : state.volumePercent / 100;
+  const gain = state.muted ? 0 : (masterVolume / 100) * (state.volumePercent / 100);
   state.volumeNode.gain.setTargetAtTime(gain, audioContext.currentTime, 0.02);
 }
 
@@ -440,7 +607,7 @@ function createDeviceStream(state) {
   state.channelSplitter = channelSplitter;
   state.channelMerger = channelMerger;
   state.destination = destination;
-  volumeNode.gain.value = state.muted ? 0 : state.volumePercent / 100;
+  volumeNode.gain.value = state.muted ? 0 : (masterVolume / 100) * (state.volumePercent / 100);
   audioSource.connect(volumeNode);
   volumeNode.connect(delayNode);
   delayNode.connect(channelSplitter);
@@ -547,7 +714,8 @@ async function adaptDeviceBitrate(state, call) {
       state.poorConnectionSamples = 0;
       state.goodConnectionSamples = 0;
     } else if (state.goodConnectionSamples >= 6) {
-      nextBitrate = Math.min(MAX_AUDIO_BITRATE, Math.floor(nextBitrate * 1.1));
+      const modeMaximum = latencyMode === 'stable' ? 128000 : MAX_AUDIO_BITRATE;
+      nextBitrate = Math.min(modeMaximum, Math.floor(nextBitrate * 1.1));
       state.goodConnectionSamples = 0;
     }
 
@@ -566,7 +734,7 @@ function callIt(id) {
   if (!state) return;
   const c = peer.call(id, createDeviceStream(state), { sdpTransform: stereo });
   calls[id] = c;
-  state.bitrateKbps = INITIAL_AUDIO_BITRATE / 1000;
+  state.bitrateKbps = (latencyMode === 'stable' ? 128000 : INITIAL_AUDIO_BITRATE) / 1000;
   state.poorConnectionSamples = 0;
   state.goodConnectionSamples = 0;
   state.bitrateUpdateInProgress = false;
@@ -574,7 +742,8 @@ function callIt(id) {
   state.connectionStatsStartedAt = Date.now();
   updateDeviceRow(state);
   state.bitrateUpdateInProgress = true;
-  setDeviceBitrate(state, c, INITIAL_AUDIO_BITRATE).catch(error => {
+  const initialBitrate = latencyMode === 'stable' ? 128000 : INITIAL_AUDIO_BITRATE;
+  setDeviceBitrate(state, c, initialBitrate).catch(error => {
     console.error('Could not set the initial audio bitrate for a device:', error);
   }).finally(() => {
     state.bitrateUpdateInProgress = false;
@@ -802,6 +971,7 @@ function start(code) {
         delete calls[conn.peer];
         cleanupDeviceAudio(state);
         if (state.row) state.row.remove();
+        removeDeviceCard(state);
       }
       knownPeers.delete(conn.peer);
       if (state.deviceId && deviceConnections.get(state.deviceId) === conn)
@@ -830,13 +1000,21 @@ $('forget-devices').onclick = () => {
 
 $('start').onclick = async () => {
   try {
-    audioContext = new AudioContext({ latencyHint: 'interactive' });
+    audioContext = new AudioContext({ latencyHint: latencyMode === 'stable' ? 'playback' : 'interactive' });
     await audioContext.resume();
-    display = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: 1 },
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
-      systemAudio: 'include'
-    });
+    if (audioSourceMode === 'mic') {
+      display = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
+        video: false
+      });
+    } else {
+      display = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 1 },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
+        systemAudio: audioSourceMode === 'system' ? 'include' : 'exclude',
+        surfaceSwitching: 'exclude'
+      });
+    }
   } catch (e) {
     closeAudioContext();
     return setStatus('Sharing cancelled (' + e.name + ').', 'bad');
@@ -846,7 +1024,12 @@ $('start').onclick = async () => {
     display.getTracks().forEach(t => t.stop());
     display = null;
     closeAudioContext();
-    return setStatus('No audio was shared. Choose Entire screen and tick "Share system audio".', 'bad');
+    return setStatus(
+      audioSourceMode === 'mic'
+        ? 'No microphone audio was available.'
+        : 'No audio was shared. Choose a screen or window and enable audio sharing.',
+      'bad'
+    );
   }
   track.contentHint = 'music';
   track.onended = stopSharing;
@@ -865,6 +1048,65 @@ $('toggle-pairing').onclick = () => {
   $('toggle-pairing').setAttribute('aria-expanded', String(opening));
 };
 $('stop-sharing').onclick = stopSharing;
+
+function openSenderSettings() {
+  const sessionDetails = document.querySelector('#session .connection-details');
+  if (!$('session').hidden && sessionDetails) {
+    sessionDetails.open = true;
+    sessionDetails.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    const pairingDetails = document.querySelector('#pairing .connection-details');
+    if (pairingDetails) {
+      pairingDetails.open = true;
+      pairingDetails.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+$('sender-settings').onclick = openSenderSettings;
+
+// Global volume slider
+const globalVolumeSlider = $('global-volume');
+const globalVolumeValue = $('global-volume-value');
+globalVolumeSlider.oninput = () => {
+  masterVolume = Number(globalVolumeSlider.value);
+  globalVolumeValue.textContent = masterVolume + '%';
+  connectionStates.forEach(state => {
+    applyDeviceVolume(state);
+  });
+};
+
+// Audio source buttons
+document.querySelectorAll('.source-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.source-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const nextSource = btn.dataset.source;
+    if (nextSource !== audioSourceMode) {
+      audioSourceMode = nextSource;
+      if (stream) stopSharing();
+    }
+  };
+});
+
+// Latency mode buttons
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    latencyMode = btn.dataset.mode;
+    connectionStates.forEach(state => {
+      const id = state.connection.peer;
+      const call = calls[id];
+      if (!call) return;
+      const targetBitrate = latencyMode === 'stable' ? 128000 : INITIAL_AUDIO_BITRATE;
+      setDeviceBitrate(state, call, targetBitrate).catch(error => {
+        console.error('Could not change the latency mode:', error);
+      });
+      state.bitrateKbps = targetBitrate / 1000;
+      updateDeviceRow(state);
+    });
+  };
+});
 
 document.querySelectorAll('.copy-link').forEach(button => {
   button.onclick = async () => {
