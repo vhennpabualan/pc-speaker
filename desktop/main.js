@@ -48,36 +48,6 @@ const DESKTOP_UI_CSS = `
   @media (max-width: 380px) {
     main { padding: 14px !important; }
   }
-  @media (max-height: 820px) {
-    body { padding-top: 8px !important; padding-bottom: 8px !important; }
-    main { padding: 20px !important; }
-    #qr { width: 170px !important; height: 170px !important; margin: 10px auto 2px !important; }
-    .pairing-card { margin: 10px 0 4px !important; padding: 8px 10px 12px !important; }
-    .connection-details { margin-top: 10px !important; }
-    .session-count { margin: 16px 0 2px !important; font-size: 48px !important; }
-    small { margin-top: 12px !important; }
-    button { margin-top: 10px !important; padding: 13px !important; }
-  }
-  @media (max-height: 680px) {
-    body { padding-top: 4px !important; padding-bottom: 4px !important; }
-    main { padding: 14px !important; border-radius: 16px !important; }
-    h1 { font-size: 20px !important; }
-    p { margin: 4px 0 10px !important; }
-    #qr { width: 135px !important; height: 135px !important; margin: 6px auto 0 !important; }
-    .pairing-card { margin: 6px 0 2px !important; padding: 6px 8px 8px !important; }
-    .connection-details dl { gap: 5px 8px !important; margin: 8px 0 2px !important; }
-    .session-count { margin: 10px 0 0 !important; font-size: 40px !important; }
-    button { margin-top: 8px !important; padding: 11px !important; }
-  }
-  @media (max-height: 520px) {
-    body { place-items: start center !important; }
-    main { margin: 8px auto !important; }
-    #qr {
-      width: min(120px, 30vh, calc(100vw - 80px)) !important;
-      height: auto !important;
-      aspect-ratio: 1;
-    }
-  }
   #approval:not([hidden]) {
     position: fixed !important;
     inset: 0 !important;

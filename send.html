@@ -70,7 +70,7 @@
   .status-streaming{color:var(--acc)}
   .status-available{color:var(--mut)}
 
-  .connect-btn{padding:8px 16px;border:2px solid #2b3a57;border-radius:8px;background:transparent;color:var(--fg);font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0}
+  .connect-btn{width:auto;margin:0;padding:8px 16px;border:2px solid #2b3a57;border-radius:8px;background:transparent;color:var(--fg);font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0}
   .connect-btn:hover:not(.connected){border-color:#3d506b;filter:brightness(1.05)}
   .connect-btn.connected{background:var(--acc);color:#08202a;border-color:var(--acc)}
 
@@ -88,7 +88,7 @@
   .stop-btn:disabled{opacity:.45;cursor:default}
   body.sender-page #session:not([hidden]){display:block}
   body.sender-page .session-dashboard{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(240px,.7fr);gap:22px;align-items:start}
-  body.sender-page .session-main,body.sender-page .session-sidebar{padding:26px;border:1px solid rgba(218,231,217,.12);border-radius:22px;background:linear-gradient(145deg,rgba(26,36,39,.88),rgba(17,25,29,.92));box-shadow:0 22px 65px rgba(0,0,0,.2)}
+  body.sender-page .session-main,body.sender-page .session-sidebar{min-width:0;padding:26px;border:1px solid rgba(218,231,217,.12);border-radius:22px;background:linear-gradient(145deg,rgba(26,36,39,.88),rgba(17,25,29,.92));box-shadow:0 22px 65px rgba(0,0,0,.2)}
   body.sender-page .session-header{margin:0 0 6px}
   body.sender-page .session-intro{margin:0 0 18px;font-size:14px}
   body.sender-page #session-status{margin:0;padding:12px 0;border-top:1px solid rgba(218,231,217,.1);border-bottom:1px solid rgba(218,231,217,.1)}
@@ -138,7 +138,7 @@
     body.sender-page #pairing #start,body.sender-page #pairing #status,body.sender-page #pairing>small{grid-column:1;grid-row:auto}
     body.sender-page #pairing .pairing-card{grid-template-columns:1fr 150px}
     body.sender-page #pairing #start{max-width:none;margin:0}
-    body.sender-page .session-dashboard{grid-template-columns:1fr}
+    body.sender-page .session-dashboard{grid-template-columns:minmax(0,1fr)}
   }
   @media(max-width:460px){
     body.sender-page #pairing .pairing-card{grid-template-columns:1fr}
