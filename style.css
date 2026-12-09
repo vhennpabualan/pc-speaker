@@ -115,3 +115,144 @@ body.sender-page main.app-main,body.receiver-page main.app-main{animation:app-ar
  .pwa-install__action{grid-column:2;grid-row:2;justify-self:start;padding:9px 14px}
  .pwa-install__dismiss{grid-column:3;grid-row:1;align-self:start}
 }
+
+/* Quiet glass surfaces */
+html body.sender-page,html body.receiver-page,html body.home-page{
+ --bg:#111613;--card:rgba(27,34,30,.78);--fg:#e9ece5;--mut:#9aa39b;
+ --acc:#b9d994;--bad:#df8879;--amber:#d8b274;--line:rgba(222,232,218,.15);
+ background:linear-gradient(180deg,#131916 0%,#101411 100%);
+ font-family:"Segoe UI",ui-sans-serif,system-ui,sans-serif;
+}
+html body.sender-page::before,html body.receiver-page::before,html body.home-page::before{display:none}
+html body.sender-page main.app-main,html body.receiver-page main.app-main,html body.home-page main.app-main{padding-top:30px}
+html body.sender-page .app-header,html body.receiver-page .app-header,html body.home-page .app-header{margin-bottom:38px}
+html body.sender-page .brand-mark,html body.receiver-page .brand-mark,html body.home-page .brand-mark{
+ border-color:var(--line);border-radius:11px;background:rgba(255,255,255,.035);color:var(--acc)
+}
+html body.sender-page .app-brand-copy span,html body.receiver-page .app-brand-copy span,html body.home-page .app-brand-copy span{letter-spacing:.08em}
+html body.sender-page .connection-chip,html body.receiver-page .connection-chip{
+ padding:7px 11px;border-color:var(--line);background:rgba(255,255,255,.025)
+}
+html body.sender-page .connection-chip.is-connected::before,html body.receiver-page .connection-chip.is-connected::before{box-shadow:none}
+html body.sender-page .icon-button,html body.receiver-page .icon-button{
+ border-color:var(--line);border-radius:11px;background:rgba(255,255,255,.035)
+}
+html body.sender-page .eyebrow,html body.receiver-page .eyebrow,html body.home-page .eyebrow{
+ color:var(--acc)!important;letter-spacing:.1em
+}
+html body.sender-page .page-title,html body.receiver-page .receiver-title,html body.home-page .home-hero h1{
+ font-family:"Roboto","Segoe UI",system-ui,sans-serif;font-weight:600;line-height:1.1;letter-spacing:-.035em
+}
+html body.sender-page .page-title{font-size:clamp(38px,5.4vw,60px)}
+html body.receiver-page .receiver-title{font-size:clamp(38px,5vw,54px)}
+html body.home-page .home-hero h1{font-size:clamp(48px,7vw,74px)}
+html body.sender-page .page-intro,html body.receiver-page .receiver-description,html body.home-page .home-hero>p:not(.eyebrow){line-height:1.65}
+html body.sender-page .panel,html body.sender-page .session-main,html body.sender-page .session-sidebar,
+html body.sender-page #pairing .pairing-card,html body.receiver-page .setup-card,html body.receiver-page #live,
+html body.home-page .home-hero{
+ border:1px solid rgba(222,232,218,.13);border-radius:18px;
+ background:rgba(28,36,32,.72);box-shadow:0 12px 32px rgba(0,0,0,.16);
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
+}
+html body.home-page .home-hero{padding:clamp(30px,6vw,64px)}
+html body.home-page .home-hero::after{display:none}
+html body.home-page .home-choices{gap:10px;margin-top:32px}
+html body.home-page .home-choice{
+ min-height:86px;padding:18px 20px;border-color:var(--line);border-radius:13px;
+ background:rgba(255,255,255,.025);transition:border-color .18s ease,background-color .18s ease
+}
+html body.home-page .home-choice:hover{transform:none;border-color:rgba(185,217,148,.42);background:rgba(185,217,148,.055)}
+html body.home-page .home-choice .choice-arrow{color:var(--acc)}
+html body.sender-page #pairing .pairing-card{
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto;justify-items:center;
+ grid-column:2;grid-row:1 / span 4;gap:8px;padding:22px;max-width:360px;justify-self:end;text-align:center
+}
+html body.sender-page #pairing .pairing-card .code{grid-column:1;grid-row:2;margin:8px 0 0;font-size:32px;letter-spacing:.08em}
+html body.sender-page #pairing #qr{
+ grid-column:1;grid-row:1;width:164px;height:164px;margin:0 auto;border:6px solid #fff;border-radius:9px
+}
+html body.sender-page #pairing .pairing-card p{grid-column:1;grid-row:3;margin:0;font-size:12px}
+html body.sender-page #pairing #start{grid-column:1;grid-row:3;width:min(100%,380px);max-width:380px;margin:12px 0 0;justify-self:start}
+html body.sender-page #pairing #status{grid-column:1;grid-row:4;margin:0;align-self:start}
+html body.sender-page #pairing>small{grid-column:1;grid-row:5;max-width:620px;margin:0;line-height:1.55}
+html body.sender-page .session-main,html body.sender-page .session-sidebar{padding:22px}
+html body.sender-page .device-card,html body.sender-page .device-delay-row,
+html body.sender-page #session #device-list:empty::after{
+ border-color:var(--line);border-radius:12px;background:rgba(255,255,255,.025)
+}
+html body.sender-page #session #device-list:empty::after{border-style:solid}
+html body.sender-page .device-icon{border-radius:9px;background:rgba(185,217,148,.09)}
+html body.sender-page .live-label{border-color:rgba(185,217,148,.22);background:rgba(185,217,148,.06)}
+html body.sender-page .sidebar-stat strong{font-size:28px}
+html body.sender-page .device-name-input,html body.sender-page .device-channel-select{
+ border-color:var(--line);border-radius:8px;background:#151c18;color:var(--fg)
+}
+html body.receiver-page #setup{gap:28px}
+html body.receiver-page .setup-card{padding:22px}
+html body.receiver-page .setup-card input{
+ border-color:var(--line);border-radius:10px;background:rgba(12,17,14,.62);letter-spacing:.14em
+}
+html body.receiver-page .setup-note{border-color:var(--line)}
+html body.receiver-page #live{padding:26px}
+html body.receiver-page .audio-indicator{height:112px}
+html body.sender-page .status .dot,html body.receiver-page .status .dot{box-shadow:none}
+html body.sender-page button:not(.icon-button),html body.receiver-page button:not(.icon-button){
+ border-radius:10px;font-family:inherit;font-size:14px;box-shadow:none;
+ transition:background-color .16s ease,border-color .16s ease,color .16s ease
+}
+html body.sender-page button:not(.icon-button):hover:not(:disabled),
+html body.receiver-page button:not(.icon-button):hover:not(:disabled){transform:none;filter:brightness(1.04)}
+html body.sender-page button.ghost,html body.receiver-page button.ghost,
+html body.sender-page #session #stop-sharing,html body.receiver-page #stop{
+ border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--fg)
+}
+html body.sender-page #start,html body.receiver-page #go,html body.sender-page .pwa-install__action,
+html body.receiver-page .pwa-install__action{
+ padding:13px 18px;border:0;background:var(--acc);color:#182114;font-size:15px;font-weight:700
+}
+html body.sender-page .source-btn,html body.sender-page .mode-btn,
+html body.receiver-page .output-btn,html body.receiver-page .delay-presets button{
+ border:1px solid var(--line);border-radius:9px
+}
+html body.sender-page .source-btn.active,html body.sender-page .mode-btn.active,
+html body.receiver-page .output-btn.active,html body.receiver-page .delay-presets button.active{
+ border-color:var(--acc);background:var(--acc);color:#182114
+}
+html body.sender-page .settings-dialog,html body.receiver-page .settings-dialog{
+ border-color:rgba(222,232,218,.16);border-radius:18px;background:rgba(25,32,28,.97);
+ box-shadow:0 24px 70px rgba(0,0,0,.42);backdrop-filter:blur(18px)
+}
+html body.sender-page .session-header h1,html body.receiver-page .connected-header,
+html body.sender-page .dialog-header h2,html body.receiver-page .dialog-header h2,
+html body.sender-page .sidebar-stat strong{
+ font-family:"Roboto","Segoe UI",system-ui,sans-serif;font-weight:600;letter-spacing:-.025em
+}
+html body.sender-page .settings-dialog::backdrop,html body.receiver-page .settings-dialog::backdrop{
+ background:rgba(5,9,7,.62);backdrop-filter:blur(5px)
+}
+html body.sender-page .dialog-header,html body.receiver-page .dialog-header,
+html body.sender-page .dialog-section,html body.receiver-page .dialog-section{border-color:var(--line)}
+html body.sender-page .pwa-install,html body.receiver-page .pwa-install{
+ border-color:rgba(222,232,218,.15);border-radius:14px;background:rgba(25,32,28,.94);
+ box-shadow:0 12px 36px rgba(0,0,0,.3);backdrop-filter:blur(18px)
+}
+html body.sender-page .pwa-install__icon,html body.receiver-page .pwa-install__icon{
+ border-color:var(--line);border-radius:10px;background:rgba(185,217,148,.06)
+}
+html body.sender-page main.app-main,html body.receiver-page main.app-main{animation:none}
+@media(max-width:640px){
+ html body.sender-page main.app-main,html body.receiver-page main.app-main,html body.home-page main.app-main{padding-top:22px}
+ html body.sender-page .app-header,html body.receiver-page .app-header,html body.home-page .app-header{margin-bottom:28px}
+ html body.sender-page #pairing{grid-template-columns:1fr;gap:22px}
+ html body.sender-page #pairing>div:first-child{grid-column:1;grid-row:1}
+ html body.sender-page #pairing .pairing-card{grid-column:1;grid-row:2;justify-self:stretch;max-width:none}
+ html body.sender-page #pairing #start{grid-row:3;width:100%;max-width:none}
+ html body.sender-page #pairing #status{grid-row:4}
+ html body.sender-page #pairing>small{grid-row:5}
+ html body.receiver-page #setup{grid-template-columns:1fr;gap:20px}
+ html body.receiver-page .setup-note{grid-column:1}
+}
+@media(max-width:520px){
+ html body.home-page .home-hero{padding:28px 22px}
+ html body.home-page .home-choice{min-height:74px;padding:15px}
+}
