@@ -16,6 +16,10 @@ The app sizes its initial window to the available display area, adapts the page 
 
 For each connected device, the sender provides independent volume and mute controls, a custom name, channel routing, and delay trim. Preferences are stored in the PC browser's local storage. Custom names and volume levels are not sent over the network; mute state and channel mode are signaled to the paired receiver, and audio remains peer-to-peer. Connection diagnostics show reported latency, WebRTC RTT, packet loss, and the adaptive bitrate cap when those stats are available.
 
+The Windows desktop sender also shows the current Windows media session's title and artist, with play/pause controls on the PC and connected receivers. Media details and playback commands are shared only with approved connected devices. This works with media apps that publish a Windows media session; other audio sources may not expose track details or accept playback commands. The browser-only sender does not have this Windows integration.
+
+The desktop app loads the hosted website, so deploy the updated sender and receiver pages for these controls to appear in the installed app. The Windows desktop integration itself is included in the desktop installer build.
+
 Launching PC Speaker again while it is already running brings the existing window to the front. The app shows an offline retry page if the hosted `/send` page cannot load within 15 seconds.
 
 ## Build the Windows installer

@@ -19,6 +19,10 @@
       {
         "from": "build/icon.png",
         "to": "tray-icon.png"
+      },
+      {
+        "from": "media-session.ps1",
+        "to": "media-session.ps1"
       }
     ],
     "publish": [

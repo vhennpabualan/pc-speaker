@@ -26,6 +26,15 @@
   @keyframes sync-bounce{from{transform:scaleY(.45)}to{transform:scaleY(1.7)}}
   @media (prefers-reduced-motion:reduce){.audio-indicator i{animation:none;transform:none}}
   #verdict{margin:0 0 20px;min-height:24px}
+  .now-playing{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:14px 0;padding:14px;border:1px solid rgba(218,231,217,.12);border-radius:16px;background:rgba(11,18,32,.34);text-align:left}
+  .now-playing-copy{min-width:0}
+  .now-playing-label{display:block;margin-bottom:5px;color:var(--mut);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+  .now-playing-copy strong,.now-playing-copy span{display:block;overflow-wrap:anywhere}
+  .now-playing-copy strong{font-size:14px}
+  .now-playing-copy span{margin-top:3px;color:var(--mut);font-size:12px}
+  .now-playing button{grid-column:2;grid-row:1 / span 2;width:auto;margin:0;padding:9px 14px;font-size:13px}
+  .now-playing button:disabled{opacity:.45;cursor:default}
+  .media-control-feedback{grid-column:1 / -1;min-height:16px;color:var(--mut);font-size:12px}
   button.ghost{background:transparent;color:var(--fg);border:2px solid #2b3a57}
   #scan{display:flex;align-items:center;justify-content:center;gap:8px}
   .camera-icon{width:20px;height:20px}
@@ -134,6 +143,15 @@
   <div class="audio-indicator idle" id="sync-indicator" aria-hidden="true">
     <i></i><i></i><i></i><i></i><i></i>
   </div>
+  <section class="now-playing" id="now-playing" aria-label="PC media playback" hidden>
+    <div class="now-playing-copy">
+      <span class="now-playing-label">Now playing on PC</span>
+      <strong id="media-title"></strong>
+      <span id="media-artist"></span>
+    </div>
+    <button id="media-toggle" type="button" disabled>Play</button>
+    <span class="media-control-feedback" id="media-feedback" role="status" aria-live="polite"></span>
+  </section>
   <p id="verdict" role="status" aria-live="polite">Waiting for audio…</p>
   <div class="receiver-actions">
     <button id="reconnect" hidden>Reconnect</button>
@@ -214,6 +232,8 @@ let peer, call, dataConnection, wake, timer, prev = null, hist = [];
 let channelMode = null;
 let qrScanner;
 let connectionAttempt = 0;
+let mediaSession = null;
+let pendingMediaControlRequestId = null;
 const savedDelay = Number(localStorage.getItem('pcspk-delay-ms'));
 let targetMs = [20, 100].includes(savedDelay) ? savedDelay : 20;
 
@@ -240,6 +260,56 @@ function setPill(t, c = '') {
 function setPCName(name) {
   const el = $('connected-pc-name');
   if (el) el.textContent = name ? 'Connected to ' + name : 'PC Speaker';
+}
+
+function updateMediaSession(snapshot) {
+  const valid = snapshot && snapshot.available === true;
+  mediaSession = valid ? {
+    available: true,
+    title: typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : '',
+    artist: typeof snapshot.artist === 'string' ? snapshot.artist.slice(0, 200) : '',
+    playback: ['playing', 'paused', 'stopped', 'changing', 'closed'].includes(snapshot.playback)
+      ? snapshot.playback : 'none',
+    canPlay: snapshot.canPlay === true,
+    canPause: snapshot.canPause === true
+  } : null;
+  $('now-playing').hidden = !mediaSession;
+  if (!mediaSession) {
+    pendingMediaControlRequestId = null;
+    $('media-feedback').textContent = '';
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+    return;
+  }
+  $('media-title').textContent = mediaSession.title || 'Unknown media';
+  $('media-artist').textContent = mediaSession.artist;
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: mediaSession.title || 'PC audio',
+      artist: mediaSession.artist || 'PC Speaker'
+    });
+  }
+  const action = mediaSession.playback === 'playing' ? 'pause' : 'play';
+  $('media-toggle').textContent = action === 'pause' ? 'Pause on PC' : 'Play on PC';
+  $('media-toggle').dataset.action = action;
+  $('media-toggle').disabled = !dataConnection || !dataConnection.open
+    || pendingMediaControlRequestId !== null
+    || (action === 'pause' ? !mediaSession.canPause : !mediaSession.canPlay);
+}
+
+function sendMediaControl(action) {
+  if (!dataConnection || !dataConnection.open || !mediaSession) return;
+  const requestId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  pendingMediaControlRequestId = requestId;
+  $('media-feedback').textContent = 'Sending command to PC…';
+  updateMediaSession(mediaSession);
+  try {
+    dataConnection.send({ type: 'media-control', action, requestId });
+  } catch (error) {
+    pendingMediaControlRequestId = null;
+    $('media-feedback').textContent = 'Could not send the command to the PC.';
+    console.error('Could not send the media control command:', error);
+    updateMediaSession(mediaSession);
+  }
 }
 
 function setChannelMode(mode) {
@@ -380,6 +450,7 @@ function disconnect() {
   connectionAttempt++;
   clearInterval(timer); timer = null;
   dataConnection = null;
+  updateMediaSession(null);
   setChannelMode(null);
   setHostMuted(false);
   setPCName(null);
@@ -394,6 +465,11 @@ function disconnect() {
   show('setup'); setSetupStatus('Not connected');
 }
 $('stop').onclick = disconnect;
+$('media-toggle').onclick = () => {
+  const action = $('media-toggle').dataset.action;
+  if (!action || $('media-toggle').disabled) return;
+  sendMediaControl(action);
+};
 
 function setDelayPreset(ms, persist = true) {
   targetMs = ms;
@@ -495,6 +571,18 @@ function startListening(code, unlock = true) {
         if (typeof message.muted === 'boolean') setHostMuted(message.muted);
         return;
       }
+      if (message && message.type === 'media-session') {
+        updateMediaSession(message.snapshot);
+        return;
+      }
+      if (message && message.type === 'media-control-result') {
+        if (message.requestId !== pendingMediaControlRequestId) return;
+        pendingMediaControlRequestId = null;
+        $('media-feedback').textContent = message.success === true
+          ? 'Playback command sent to PC.' : 'The media app did not accept the command.';
+        updateMediaSession(mediaSession);
+        return;
+      }
       if (message && message.type === 'channel-mode') {
         if (['stereo', 'left', 'right'].includes(message.mode)) setChannelMode(message.mode);
         return;
@@ -506,6 +594,7 @@ function startListening(code, unlock = true) {
     conn.on('close', () => {
       if (attempt !== connectionAttempt) return;
       if (dataConnection === conn) dataConnection = null;
+      updateMediaSession(null);
       setChannelMode(null);
       setHostMuted(false);
       if (approvalStatus === 'declined') {

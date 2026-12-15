@@ -92,6 +92,14 @@
   body.sender-page .session-header{margin:0 0 6px}
   body.sender-page .session-intro{margin:0 0 18px;font-size:14px}
   body.sender-page #session-status{margin:0;padding:12px 0;border-top:1px solid rgba(218,231,217,.1);border-bottom:1px solid rgba(218,231,217,.1)}
+  .media-session-card{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0;padding:16px;border:1px solid rgba(218,231,217,.12);border-radius:16px;background:rgba(11,18,32,.34)}
+  .media-session-copy{min-width:0}
+  .media-session-copy .eyebrow{margin:0 0 6px;font-size:10px}
+  .media-session-copy strong,.media-session-copy span{display:block;overflow-wrap:anywhere}
+  .media-session-copy strong{font-size:15px}
+  .media-session-copy span,.media-session-feedback{color:var(--mut);font-size:12px}
+  .media-session-card button{flex:none;width:auto;margin:0;padding:9px 14px}
+  .media-session-card button:disabled{opacity:.45;cursor:default}
   body.sender-page #session .session-count{margin:22px 0 2px;font-size:48px}
   body.sender-page #session .session-label{margin:0 0 24px;font-size:12px}
   body.sender-page #session .section-label{margin-top:6px;color:var(--mut);font-size:10px}
@@ -193,6 +201,15 @@
         <div class="session-header"><h1>Audio is live</h1><span class="live-label">Live</span></div>
         <p class="session-intro">Your stream is ready. Keep this window open while listening.</p>
         <div class="status" id="session-status" role="status" aria-live="polite"><span class="dot"></span><span id="session-msg">Waiting for connection</span></div>
+        <section class="media-session-card" aria-label="PC media playback">
+          <div class="media-session-copy">
+            <p class="eyebrow">Now playing</p>
+            <strong id="media-title">Checking Windows media session…</strong>
+            <span id="media-artist"></span>
+            <span class="media-session-feedback" id="media-feedback" role="status" aria-live="polite"></span>
+          </div>
+          <button id="media-toggle" type="button" disabled>Play</button>
+        </section>
         <div class="session-count" id="device-count">0</div>
         <p class="session-label">listeners online</p>
         <h2 class="section-label">Listening devices</h2>
@@ -289,6 +306,70 @@ const pendingConnections = [], connectionStates = new Map(), knownPeers = new Se
 const deviceConnections = new Map();
 const approvedDeviceIds = new Set();
 let approvalStorageKey = '';
+let mediaSession = {
+  available: false,
+  title: '',
+  artist: '',
+  playback: 'none',
+  canPlay: false,
+  canPause: false
+};
+let mediaControlPending = false;
+
+function normalizeMediaSession(snapshot) {
+  return {
+    available: !!snapshot && snapshot.available === true,
+    title: snapshot && typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : '',
+    artist: snapshot && typeof snapshot.artist === 'string' ? snapshot.artist.slice(0, 200) : '',
+    playback: snapshot && ['playing', 'paused', 'stopped', 'changing', 'closed'].includes(snapshot.playback)
+      ? snapshot.playback : 'none',
+    canPlay: !!snapshot && snapshot.canPlay === true,
+    canPause: !!snapshot && snapshot.canPause === true
+  };
+}
+
+function renderMediaSession() {
+  const hasBridge = !!window.pcSpeakerMedia;
+  $('media-title').textContent = mediaSession.available
+    ? mediaSession.title || 'Unknown media'
+    : hasBridge ? 'No active media session' : 'Windows desktop app required';
+  $('media-artist').textContent = mediaSession.available
+    ? mediaSession.artist
+    : hasBridge ? 'Play media on this PC to see its title and artist.' : 'Open PC Speaker on Windows to show and control PC media.';
+  const action = mediaSession.playback === 'playing' ? 'pause' : 'play';
+  $('media-toggle').textContent = action === 'pause' ? 'Pause' : 'Play';
+  $('media-toggle').dataset.action = action;
+  $('media-toggle').disabled = mediaControlPending || !hasBridge || !mediaSession.available
+    || (action === 'pause' ? !mediaSession.canPause : !mediaSession.canPlay);
+}
+
+function sendMediaSession(state) {
+  if (!state.connection || !state.connection.open) return;
+  state.connection.send({ type: 'media-session', snapshot: mediaSession });
+}
+
+function updateMediaSession(snapshot) {
+  mediaSession = normalizeMediaSession(snapshot);
+  renderMediaSession();
+  connectionStates.forEach(state => {
+    if (state.active) sendMediaSession(state);
+  });
+}
+
+async function controlMediaPlayback(action) {
+  if (!window.pcSpeakerMedia) throw new Error('Media controls are only available in the PC Speaker Windows desktop app.');
+  const result = await window.pcSpeakerMedia.control(action);
+  return !!result && result.success === true;
+}
+
+function sendMediaControlResult(conn, requestId, success) {
+  if (!conn.open) return;
+  try {
+    conn.send({ type: 'media-control-result', requestId, success });
+  } catch (error) {
+    console.error('Could not send the media control result to the receiver:', error);
+  }
+}
 
 function drawQR(code) {
   const qr = qrcode(0, 'M');
@@ -672,6 +753,17 @@ function sendDeviceAudioState(state) {
   }
 }
 
+function handleMediaControlRequest(conn, state, message) {
+  if (!state.active || !conn.open || !['play', 'pause'].includes(message.action)
+    || typeof message.requestId !== 'string' || !/^[a-z0-9-]{1,48}$/i.test(message.requestId)) return;
+  controlMediaPlayback(message.action).then(success => {
+    sendMediaControlResult(conn, message.requestId, success);
+  }).catch(error => {
+    console.error('Could not control Windows media playback:', error);
+    sendMediaControlResult(conn, message.requestId, false);
+  });
+}
+
 function syncDeviceAudioState(state) {
   if (state.active && state.lastReportedSilenced !== isDeviceSilenced(state))
     sendDeviceAudioState(state);
@@ -887,6 +979,7 @@ function activateConnection(conn, state) {
   addDeviceRow(conn, state);
   sendDeviceChannelMode(state);
   sendDeviceAudioState(state);
+  sendMediaSession(state);
   callIt(conn.peer);
   update();
 }
@@ -1041,6 +1134,10 @@ function start(code) {
       updateApproval();
     });
     conn.on('data', message => {
+      if (message && message.type === 'media-control') {
+        handleMediaControlRequest(conn, state, message);
+        return;
+      }
       if (message && message.type === 'stats' && Number.isFinite(message.ms)) {
         const deviceSuffix = state.deviceId ? state.deviceId.slice(-6) : conn.peer.slice(-6);
         console.log('Device delay stats:', state.deviceLabel, deviceSuffix, message.ms, 'ms');
@@ -1079,6 +1176,24 @@ function start(code) {
 
 $('allow-device').onclick = allowNextDevice;
 $('deny-device').onclick = declineNextDevice;
+$('media-toggle').onclick = () => {
+  const action = $('media-toggle').dataset.action;
+  if (!action || $('media-toggle').disabled) return;
+  mediaControlPending = true;
+  $('media-feedback').textContent = 'Sending command to Windows…';
+  renderMediaSession();
+  controlMediaPlayback(action).then(success => {
+    $('media-feedback').textContent = success ? 'Playback command sent.' : 'The media app did not accept the command.';
+  }).catch(error => {
+    console.error('Could not control Windows media playback:', error);
+    $('media-feedback').textContent = 'Could not control PC media.';
+  }).finally(() => {
+    mediaControlPending = false;
+    renderMediaSession();
+  });
+};
+renderMediaSession();
+if (window.pcSpeakerMedia) window.pcSpeakerMedia.subscribe(updateMediaSession);
 $('auto-align').onchange = () => {
   autoAlign = $('auto-align').checked;
   updateDeviceDelays();

@@ -1,12 +1,15 @@
-const { app, BrowserWindow, desktopCapturer, dialog, Menu, nativeImage, screen, session, shell, Tray } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeImage, screen, session, shell, Tray } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { createInterface } = require('node:readline');
 
 const SITE_URL = 'https://pc-speaker.vercel.app/send';
 const SITE_ORIGIN = new URL(SITE_URL).origin;
 const RELEASES_URL = 'https://github.com/vhennpabualan/pc-speaker/releases';
 const EXTERNAL_URL_HOSTS = new Set(['github.com', 'pc-speaker.vercel.app']);
 const PAGE_LOAD_TIMEOUT_MS = 15000;
+const MEDIA_SESSION_RESTART_MS = 3000;
 
 function isTrustedOrigin(origin) {
   try {
@@ -97,6 +100,173 @@ let showingOffline = false;
 let updateStatus = 'idle';
 let updateProgress = 0;
 let manualUpdateCheck = false;
+let mediaSessionProcess;
+let mediaSessionRestartTimer;
+const mediaActionProcesses = new Set();
+let mediaSessionSnapshot = {
+  available: false,
+  title: '',
+  artist: '',
+  playback: 'none',
+  canPlay: false,
+  canPause: false
+};
+let mediaSessionSnapshotJson = JSON.stringify(mediaSessionSnapshot);
+
+function mediaSessionScriptPath() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'media-session.ps1')
+    : path.join(__dirname, 'media-session.ps1');
+}
+
+function runMediaSessionAction(action) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('powershell.exe', [
+      '-NoLogo',
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      mediaSessionScriptPath(),
+      '-Action',
+      action
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    mediaActionProcesses.add(child);
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill();
+      reject(new Error('The Windows media control command timed out.'));
+    }, 10000);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', error => {
+      mediaActionProcesses.delete(child);
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on('close', code => {
+      mediaActionProcesses.delete(child);
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new Error(stderr.trim() || 'The Windows media-session helper exited with code ' + code + '.'));
+        return;
+      }
+      try {
+        resolve(JSON.parse(stdout.trim()));
+      } catch (error) {
+        reject(new Error('The Windows media-session helper returned invalid JSON: ' + error.message));
+      }
+    });
+  });
+}
+
+function normalizeMediaSessionSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') throw new Error('The Windows media-session snapshot was invalid.');
+  return {
+    available: snapshot.available === true,
+    title: typeof snapshot.title === 'string' ? snapshot.title.trim().slice(0, 200) : '',
+    artist: typeof snapshot.artist === 'string' ? snapshot.artist.trim().slice(0, 200) : '',
+    playback: ['playing', 'paused', 'stopped', 'changing', 'closed'].includes(snapshot.playback)
+      ? snapshot.playback : 'none',
+    canPlay: snapshot.canPlay === true,
+    canPause: snapshot.canPause === true
+  };
+}
+
+function publishMediaSessionSnapshot() {
+  if (!mainWindow || mainWindow.isDestroyed()
+    || !isTrustedOrigin(mainWindow.webContents.getURL())) return;
+  mainWindow.webContents.send('pc-speaker:media-session-update', mediaSessionSnapshot);
+}
+
+function handleMediaSessionMessage(line) {
+  let message;
+  try {
+    message = JSON.parse(line);
+  } catch (error) {
+    console.error('The Windows media-session helper returned invalid JSON:', error);
+    return;
+  }
+
+  if (!message || typeof message !== 'object' || message.type !== 'state') return;
+  const snapshot = normalizeMediaSessionSnapshot(message);
+  const snapshotJson = JSON.stringify(snapshot);
+  if (snapshotJson !== mediaSessionSnapshotJson) {
+    mediaSessionSnapshot = snapshot;
+    mediaSessionSnapshotJson = snapshotJson;
+    publishMediaSessionSnapshot();
+  }
+}
+
+function scheduleMediaSessionRestart() {
+  if (isQuitting || mediaSessionRestartTimer) return;
+  mediaSessionRestartTimer = setTimeout(() => {
+    mediaSessionRestartTimer = null;
+    startMediaSessionPolling();
+  }, MEDIA_SESSION_RESTART_MS);
+}
+
+function startMediaSessionPolling() {
+  if (process.platform !== 'win32' || mediaSessionProcess || isQuitting) return;
+  const child = spawn('powershell.exe', [
+    '-NoLogo',
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    mediaSessionScriptPath(),
+    '-Action',
+    'watch'
+  ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  mediaSessionProcess = child;
+
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  const output = createInterface({ input: child.stdout });
+  output.on('line', handleMediaSessionMessage);
+  const errors = createInterface({ input: child.stderr });
+  errors.on('line', line => console.error('Windows media-session helper:', line));
+
+  child.on('error', error => {
+    if (mediaSessionProcess !== child) return;
+    console.error('Could not start the Windows media-session helper:', error);
+    mediaSessionProcess = null;
+    scheduleMediaSessionRestart();
+  });
+  child.on('close', (code, signal) => {
+    if (mediaSessionProcess !== child) return;
+    mediaSessionProcess = null;
+    if (!isQuitting)
+      console.error('The Windows media-session helper stopped unexpectedly:', { code, signal });
+    scheduleMediaSessionRestart();
+  });
+}
+
+function sendMediaSessionCommand(action) {
+  return runMediaSessionAction(action).then(result => ({ success: result.success === true }));
+}
+
+ipcMain.handle('pc-speaker:media-session-control', async (event, action) => {
+  const frame = event.senderFrame;
+  if (!frame || frame !== event.sender.mainFrame || !isTrustedOrigin(frame.url))
+    throw new Error('Blocked a media control request from an untrusted frame.');
+  if (!['play', 'pause'].includes(action))
+    throw new Error('The requested media control action is not supported.');
+
+  return sendMediaSessionCommand(action);
+});
 
 function showWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) createWindow();
@@ -316,6 +486,7 @@ function createWindow() {
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -372,6 +543,7 @@ function createWindow() {
   mainWindow.webContents.on('did-finish-load', () => {
     clearPageLoadTimeout();
     if (mainWindow.webContents.getURL() === SITE_URL) showingOffline = false;
+    publishMediaSessionSnapshot();
     mainWindow.webContents.insertCSS(DESKTOP_UI_CSS).catch(error => {
       console.error('Could not apply desktop layout styles:', error);
     });
@@ -533,6 +705,7 @@ if (!singleInstance) {
     });
 
     createTray();
+    startMediaSessionPolling();
     createWindow();
     setupAutoUpdater();
   }).catch(error => {
@@ -551,4 +724,7 @@ app.on('activate', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  if (mediaSessionRestartTimer) clearTimeout(mediaSessionRestartTimer);
+  if (mediaSessionProcess) mediaSessionProcess.kill();
+  mediaActionProcesses.forEach(child => child.kill());
 });
