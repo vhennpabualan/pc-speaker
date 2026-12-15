@@ -107,6 +107,7 @@ let mediaSessionSnapshot = {
   available: false,
   title: '',
   artist: '',
+  artwork: '',
   playback: 'none',
   canPlay: false,
   canPause: false
@@ -173,10 +174,15 @@ function runMediaSessionAction(action) {
 
 function normalizeMediaSessionSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') throw new Error('The Windows media-session snapshot was invalid.');
+  const artwork = typeof snapshot.artwork === 'string'
+    && snapshot.artwork.length <= 45000
+    && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(snapshot.artwork)
+    ? snapshot.artwork : '';
   return {
     available: snapshot.available === true,
     title: typeof snapshot.title === 'string' ? snapshot.title.trim().slice(0, 200) : '',
     artist: typeof snapshot.artist === 'string' ? snapshot.artist.trim().slice(0, 200) : '',
+    artwork,
     playback: ['playing', 'paused', 'stopped', 'changing', 'closed'].includes(snapshot.playback)
       ? snapshot.playback : 'none',
     canPlay: snapshot.canPlay === true,

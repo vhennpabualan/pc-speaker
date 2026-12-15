@@ -26,15 +26,19 @@
   @keyframes sync-bounce{from{transform:scaleY(.45)}to{transform:scaleY(1.7)}}
   @media (prefers-reduced-motion:reduce){.audio-indicator i{animation:none;transform:none}}
   #verdict{margin:0 0 20px;min-height:24px}
-  .now-playing{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:14px 0;padding:14px;border:1px solid rgba(218,231,217,.12);border-radius:16px;background:rgba(11,18,32,.34);text-align:left}
-  .now-playing-copy{min-width:0}
+  .now-playing{display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:14px 0;padding:14px;border:1px solid rgba(218,231,217,.12);border-radius:16px;background:rgba(11,18,32,.34);text-align:left}
+  .now-playing-art{grid-column:1;grid-row:1;width:68px;height:68px;display:grid;place-items:center;overflow:hidden;border:1px solid rgba(218,231,217,.12);border-radius:11px;background:radial-gradient(circle at 30% 25%,rgba(198,243,106,.18),transparent 55%),#101719;color:var(--acc)}
+  .now-playing-art img{width:100%;height:100%;object-fit:cover}
+  .now-playing-art svg{width:30px;height:30px}
+  .now-playing-art.has-artwork svg{display:none}
+  .now-playing-copy{min-width:0;grid-column:2;grid-row:1}
   .now-playing-label{display:block;margin-bottom:5px;color:var(--mut);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
   .now-playing-copy strong,.now-playing-copy span{display:block;overflow-wrap:anywhere}
   .now-playing-copy strong{font-size:14px}
   .now-playing-copy span{margin-top:3px;color:var(--mut);font-size:12px}
-  .now-playing button{grid-column:2;grid-row:1 / span 2;width:auto;margin:0;padding:9px 14px;font-size:13px}
+  .now-playing button{grid-column:3;grid-row:1;width:auto;margin:0;padding:9px 14px;font-size:13px}
   .now-playing button:disabled{opacity:.45;cursor:default}
-  .media-control-feedback{grid-column:1 / -1;min-height:16px;color:var(--mut);font-size:12px}
+  .media-control-feedback{grid-column:2 / -1;min-height:16px;color:var(--mut);font-size:12px}
   button.ghost{background:transparent;color:var(--fg);border:2px solid #2b3a57}
   #scan{display:flex;align-items:center;justify-content:center;gap:8px}
   .camera-icon{width:20px;height:20px}
@@ -144,6 +148,10 @@
     <i></i><i></i><i></i><i></i><i></i>
   </div>
   <section class="now-playing" id="now-playing" aria-label="PC media playback" hidden>
+    <div class="now-playing-art" id="media-artwork-frame" aria-hidden="true">
+      <img id="media-artwork" alt="" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l6 4V5L9 9H5Z"/><path d="M18 9a5 5 0 0 1 0 6"/></svg>
+    </div>
     <div class="now-playing-copy">
       <span class="now-playing-label">Now playing on PC</span>
       <strong id="media-title"></strong>
@@ -268,6 +276,10 @@ function updateMediaSession(snapshot) {
     available: true,
     title: typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : '',
     artist: typeof snapshot.artist === 'string' ? snapshot.artist.slice(0, 200) : '',
+    artwork: typeof snapshot.artwork === 'string'
+      && snapshot.artwork.length <= 45000
+      && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(snapshot.artwork)
+      ? snapshot.artwork : '',
     playback: ['playing', 'paused', 'stopped', 'changing', 'closed'].includes(snapshot.playback)
       ? snapshot.playback : 'none',
     canPlay: snapshot.canPlay === true,
@@ -277,16 +289,32 @@ function updateMediaSession(snapshot) {
   if (!mediaSession) {
     pendingMediaControlRequestId = null;
     $('media-feedback').textContent = '';
+    $('media-artwork').hidden = true;
+    $('media-artwork').removeAttribute('src');
+    $('media-artwork-frame').classList.remove('has-artwork');
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
     return;
   }
   $('media-title').textContent = mediaSession.title || 'Unknown media';
   $('media-artist').textContent = mediaSession.artist;
+  const artworkImage = $('media-artwork');
+  artworkImage.hidden = !mediaSession.artwork;
+  $('media-artwork-frame').classList.toggle('has-artwork', !!mediaSession.artwork);
+  if (mediaSession.artwork) artworkImage.src = mediaSession.artwork;
+  else artworkImage.removeAttribute('src');
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
+    const metadata = {
       title: mediaSession.title || 'PC audio',
       artist: mediaSession.artist || 'PC Speaker'
-    });
+    };
+    if (mediaSession.artwork) {
+      metadata.artwork = [{
+        src: mediaSession.artwork,
+        sizes: '256x256',
+        type: 'image/jpeg'
+      }];
+    }
+    navigator.mediaSession.metadata = new MediaMetadata(metadata);
   }
   const action = mediaSession.playback === 'playing' ? 'pause' : 'play';
   $('media-toggle').textContent = action === 'pause' ? 'Pause on PC' : 'Play on PC';

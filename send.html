@@ -321,6 +321,10 @@ function normalizeMediaSession(snapshot) {
     available: !!snapshot && snapshot.available === true,
     title: snapshot && typeof snapshot.title === 'string' ? snapshot.title.slice(0, 200) : '',
     artist: snapshot && typeof snapshot.artist === 'string' ? snapshot.artist.slice(0, 200) : '',
+    artwork: snapshot && typeof snapshot.artwork === 'string'
+      && snapshot.artwork.length <= 45000
+      && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(snapshot.artwork)
+      ? snapshot.artwork : '',
     playback: snapshot && ['playing', 'paused', 'stopped', 'changing', 'closed'].includes(snapshot.playback)
       ? snapshot.playback : 'none',
     canPlay: !!snapshot && snapshot.canPlay === true,
