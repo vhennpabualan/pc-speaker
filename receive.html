@@ -96,6 +96,27 @@
     body.receiver-page .setup-note{grid-column:1}
     body.receiver-page #live{padding:24px 18px}
   }
+  @media(max-width:480px){
+    body.receiver-page{
+      min-height:100vh;
+      min-height:100dvh;
+      padding-top:max(16px,calc(env(safe-area-inset-top,0px) + 8px));
+      padding-bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px));
+    }
+    html body.receiver-page main.app-main{padding-top:8px;padding-bottom:24px}
+    body.receiver-page .now-playing{
+      grid-template-columns:56px minmax(0,1fr);
+      gap:10px 12px;
+      padding:12px;
+    }
+    body.receiver-page .now-playing-art{width:56px;height:56px}
+    body.receiver-page .now-playing-copy{grid-column:2;grid-row:1;align-self:center}
+    body.receiver-page .now-playing-label{font-size:9px;line-height:1.35}
+    body.receiver-page .now-playing-copy strong{line-height:1.35;overflow-wrap:break-word}
+    body.receiver-page .now-playing button{grid-column:1 / -1;grid-row:2;width:100%;min-height:44px}
+    body.receiver-page .media-control-feedback{grid-column:1 / -1}
+    body.receiver-page .media-control-feedback:empty{display:none}
+  }
 </style></head><body class="receiver-page"><main class="app-main">
 <header class="app-header">
   <a class="app-brand" href="/" aria-label="PC Speaker home">
